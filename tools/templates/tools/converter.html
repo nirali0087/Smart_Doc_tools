@@ -1,0 +1,72 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block title %}Image Format Converter{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h2 class="h4 mb-0">Image Format Converter</h2>
+                </div>
+                <div class="card-body">
+                    {% if error %}
+                        <div class="alert alert-danger">{{ error }}</div>
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="imageUpload" class="form-label">Select Image</label>
+                            <input class="form-control" type="file" id="imageUpload" name="image" accept="image/*" required>
+                            <div class="invalid-feedback">Please select an image file.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="format" class="form-label">Convert to:</label>
+                            <select class="form-select" name="format" id="format" required>
+                                {% for format in supported_formats %}
+                                    <option value="{{ format }}" {% if forloop.first %}selected{% endif %}>{{ format }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-arrow-repeat me-2"></i> Convert
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-footer bg-light">
+                    <small class="text-muted">Supported formats: {% for format in supported_formats %}{{ format }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Client-side form validation
+(function() {
+    'use strict';
+    window.addEventListener('load', function() {
+        var forms = document.getElementsByClassName('needs-validation');
+        var validation = Array.prototype.filter.call(forms, function(form) {
+            form.addEventListener('submit', function(event) {
+                if (form.checkValidity() === false) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        });
+    }, false);
+})();
+</script>
+{% endblock %}

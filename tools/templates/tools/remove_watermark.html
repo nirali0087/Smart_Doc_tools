@@ -1,0 +1,80 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-5">
+    <h3 class="mb-4"><i class="fas fa-eraser fa-lg text-danger"></i> PDF Watermark Remover</h3>
+
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    <div class="row">
+        <div class="col-md-8">
+            <form method="POST" enctype="multipart/form-data" id="upload-form">
+    {% csrf_token %}
+    <label>Upload PDF:</label>
+    <input type="file" name="pdf" required><br><br>
+
+    <label>Select OCR Language:</label>
+    <select name="ocr_lang">
+        <option value="eng">English</option>
+        <option value="guj">Gujarati</option>
+        <option value="hin">Hindi</option>
+        <!-- Add more as needed -->
+    </select><br><br>
+
+    <button type="submit">Upload & Preview</button>
+</form>
+
+<hr>
+
+{% if preview_image %}
+    <h3>Draw on the preview to remove watermark</h3>
+    <canvas id="previewCanvas" width="{{ width }}" height="{{ height }}"></canvas><br>
+    <button id="confirmBtn">Confirm & Remove</button>
+
+    <form id="confirm-form" method="POST" style="display:none;">
+        {% csrf_token %}
+        <input type="hidden" name="confirm" value="yes">
+        <input type="hidden" name="coords" id="coordsInput">
+        <button type="submit">Submit</button>
+    </form>
+
+    <script>
+        const canvas = document.getElementById("previewCanvas");
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+        img.src = "{{ preview_image_url }}";
+        img.onload = () => ctx.drawImage(img, 0, 0);
+
+        let startX, startY, endX, endY;
+        let drawing = false;
+
+        canvas.addEventListener("mousedown", (e) => {
+            drawing = true;
+            const rect = canvas.getBoundingClientRect();
+            startX = e.clientX - rect.left;
+            startY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener("mouseup", (e) => {
+            drawing = false;
+            const rect = canvas.getBoundingClientRect();
+            endX = e.clientX - rect.left;
+            endY = e.clientY - rect.top;
+
+            // Draw rectangle on canvas
+            ctx.strokeStyle = "red";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(startX, startY, endX - startX, endY - startY);
+        });
+
+        document.getElementById("confirmBtn").addEventListener("click", () => {
+            const coords = `${startX},${startY},${endX},${endY}`;
+            document.getElementById("coordsInput").value = coords;
+            document.getElementById("confirm-form").submit();
+        });
+    </script>
+{% endif %}
+{% endblock %}

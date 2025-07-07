@@ -1,0 +1,679 @@
+{% extends 'tools/base.html' %}
+{% load static %}
+{% load pdf_filters %}
+
+{% block content %}
+<div class="pdf-editor-container">
+    <div class="upload-section" id="uploadSection">
+        <div class="upload-box">
+            <h2>Edit PDF</h2>
+            <p>Drag & drop your PDF file or click to browse</p>
+            <input type="file" id="pdfFileInput" accept=".pdf" style="display: none;">
+            <button class="btn btn-primary" onclick="document.getElementById('pdfFileInput').click()">Select PDF</button>
+        </div>
+    </div>
+
+    <div class="editor-section" id="editorSection" style="display: none;">
+        <div class="editor-header">
+            <h3 id="pdfFilename">Editing: <span></span></h3>
+            <div class="toolbar">
+                <button class="tool-btn" title="Add Text" onclick="enableTextMode()">
+                    <i class="fas fa-font"></i>
+                </button>
+                <button class="tool-btn" title="Add Image" onclick="enableImageMode()">
+                    <i class="fas fa-image"></i>
+                </button>
+                <button class="tool-btn" title="Draw" onclick="enableDrawMode()">
+                    <i class="fas fa-pencil-alt"></i>
+                </button>
+                <button class="tool-btn" title="Highlight" onclick="enableHighlightMode()">
+                    <i class="fas fa-highlighter"></i>
+                </button>
+                <button class="tool-btn" title="Erase" onclick="enableEraseMode()">
+                    <i class="fas fa-eraser"></i>
+                </button>
+                <input type="color" id="colorPicker" value="#000000">
+                <select id="fontSizeSelect">
+                    <option value="8">8pt</option>
+                    <option value="10">10pt</option>
+                    <option value="12" selected>12pt</option>
+                    <option value="14">14pt</option>
+                    <option value="16">16pt</option>
+                    <option value="18">18pt</option>
+                    <option value="24">24pt</option>
+                </select>
+                <button class="btn btn-danger" title="Delete Selected" onclick="deleteSelected()">
+                    <i class="fas fa-trash"></i>
+                </button>
+                <button class="btn btn-success" onclick="savePdf()">
+                    <i class="fas fa-save"></i> Save PDF
+                </button>
+            </div>
+        </div>
+
+        <div class="editor-body">
+            <div class="page-navigator">
+                <button class="nav-btn" onclick="prevPage()"><i class="fas fa-chevron-left"></i></button>
+                <span id="pageIndicator">Page 1 of 1</span>
+                <button class="nav-btn" onclick="nextPage()"><i class="fas fa-chevron-right"></i></button>
+            </div>
+
+            <div class="pdf-preview-container">
+                <canvas id="pdfCanvas"></canvas>
+                <div id="editOverlay"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="download-section" id="downloadSection" style="display: none;">
+        <div class="download-box">
+            <h3>Your PDF is ready!</h3>
+            <a id="downloadLink" href="#" class="btn btn-primary">
+                <i class="fas fa-download"></i> Download PDF
+            </a>
+            <button class="btn btn-secondary" onclick="resetEditor()">
+                <i class="fas fa-redo"></i> Edit Another PDF
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden elements -->
+<input type="file" id="imageUploadInput" accept="image/*" style="display: none;">
+
+<style>
+    .pdf-editor-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .upload-box {
+        border: 2px dashed #ccc;
+        border-radius: 8px;
+        padding: 40px;
+        text-align: center;
+        background-color: #f9f9f9;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .upload-box:hover {
+        border-color: #4a89dc;
+        background-color: #f0f7ff;
+    }
+
+    .editor-header {
+        background-color: #f5f5f5;
+        padding: 15px;
+        border-radius: 8px 8px 0 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .tool-btn, .nav-btn {
+        background-color: #fff;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 8px 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .tool-btn:hover, .nav-btn:hover {
+        background-color: #f0f0f0;
+    }
+
+    .pdf-preview-container {
+        position: relative;
+        margin-top: 20px;
+        border: 1px solid #ddd;
+        border-radius: 0 0 8px 8px;
+        overflow: auto;
+        background-color: #f9f9f9;
+        min-height: 500px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    #pdfCanvas {
+        max-width: 100%;
+        max-height: 100%;
+        box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+    }
+
+    #editOverlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .page-navigator {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 15px;
+        margin-top: 15px;
+    }
+
+    .download-box {
+        text-align: center;
+        padding: 40px;
+        background-color: #f5f5f5;
+        border-radius: 8px;
+    }
+
+    .btn {
+        padding: 10px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        border: none;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-primary {
+        background-color: #4a89dc;
+        color: white;
+    }
+
+    .btn-primary:hover {
+        background-color: #3a6cb4;
+    }
+
+    .btn-secondary {
+        background-color: #6c757d;
+        color: white;
+    }
+
+    .btn-secondary:hover {
+        background-color: #5a6268;
+    }
+
+    .btn-danger {
+        background-color: #e74c3c;
+        color: white;
+    }
+
+    .btn-danger:hover {
+        background-color: #c0392b;
+    }
+
+    .btn-success {
+        background-color: #2ecc71;
+        color: white;
+    }
+
+    .btn-success:hover {
+        background-color: #27ae60;
+    }
+
+    .editable-text {
+        position: absolute;
+        min-width: 50px;
+        min-height: 20px;
+        outline: none;
+        z-index: 10;
+        cursor: move;
+    }
+
+    .draggable-image {
+        position: absolute;
+        max-width: 200px;
+        max-height: 200px;
+        z-index: 10;
+        cursor: move;
+    }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.16.0/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/js/all.min.js"></script>
+<script>
+    // Set PDF.js worker path
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.worker.min.js';
+
+    let currentFileId = null;
+    let currentPage = 1;
+    let totalPages = 1;
+    let pdfDoc = null;
+    let editMode = null;
+    let activeTextElement = null;
+    let activeElements = [];
+    let currentColor = '#000000';
+    let currentFontSize = '12';
+    let pdfBytes = null;
+    let scale = 1.5;
+    let canvasContext = null;
+
+    // Initialize when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        const fileInput = document.getElementById('pdfFileInput');
+        fileInput.addEventListener('change', handleFileUpload);
+
+        document.getElementById('colorPicker').addEventListener('change', function(e) {
+            currentColor = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`;
+        });
+
+        document.getElementById('fontSizeSelect').addEventListener('change', function(e) {
+            currentFontSize = e.target.value;
+        });
+
+        document.getElementById('imageUploadInput').addEventListener('change', handleImageUpload);
+    });
+
+    async function handleFileUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        try {
+            // Read the file as ArrayBuffer
+            const arrayBuffer = await file.arrayBuffer();
+            pdfBytes = new Uint8Array(arrayBuffer);
+
+            // Load the PDF with pdf.js for rendering
+            const loadingTask = pdfjsLib.getDocument({data: pdfBytes});
+            pdfDoc = await loadingTask.promise;
+            totalPages = pdfDoc.numPages;
+
+            document.getElementById('pdfFilename').querySelector('span').textContent = file.name;
+
+            // Generate a unique file ID
+            currentFileId = generateFileId();
+
+            // Render the first page
+            await renderPage(1);
+
+            // Show editor section
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('editorSection').style.display = 'block';
+            updatePageIndicator();
+        } catch (error) {
+            alert('Error loading PDF: ' + error.message);
+        }
+    }
+
+    function generateFileId() {
+        return 'pdf_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+    }
+
+    async function renderPage(pageNum) {
+        currentPage = pageNum;
+        const canvas = document.getElementById('pdfCanvas');
+        const context = canvas.getContext('2d');
+        canvasContext = context;
+
+        const page = await pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({scale: scale});
+
+        // Set canvas dimensions
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+
+        // Clear canvas
+        context.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Render PDF page
+        await page.render({
+            canvasContext: context,
+            viewport: viewport
+        }).promise;
+
+        updatePageIndicator();
+    }
+
+    function updatePageIndicator() {
+        document.getElementById('pageIndicator').textContent = `Page ${currentPage} of ${totalPages}`;
+    }
+
+    function prevPage() {
+        if (currentPage > 1) {
+            renderPage(currentPage - 1);
+        }
+    }
+
+    function nextPage() {
+        if (currentPage < totalPages) {
+            renderPage(currentPage + 1);
+        }
+    }
+
+    function enableTextMode() {
+        editMode = 'text';
+        const overlay = document.getElementById('editOverlay');
+        overlay.style.pointerEvents = 'auto';
+        overlay.style.cursor = 'text';
+
+        overlay.onclick = function(e) {
+            if (editMode === 'text') {
+                const rect = overlay.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+
+                const textElement = document.createElement('div');
+                textElement.className = 'editable-text';
+                textElement.contentEditable = true;
+                textElement.style.left = `${x}px`;
+                textElement.style.top = `${y}px`;
+                textElement.style.color = currentColor.startsWith('#') ? currentColor : `#${currentColor}`;
+                textElement.style.fontSize = `${currentFontSize}px`;
+                textElement.textContent = 'Type here...';
+
+                textElement.addEventListener('blur', function() {
+                    this.style.outline = 'none';
+                    activeTextElement = null;
+                });
+
+                textElement.addEventListener('focus', function() {
+                    this.style.outline = '1px dashed #4a89dc';
+                    activeTextElement = this;
+                });
+
+                makeDraggable(textElement);
+                overlay.appendChild(textElement);
+                textElement.focus();
+                activeElements.push(textElement);
+            }
+        };
+    }
+
+    function enableImageMode() {
+        editMode = 'image';
+        document.getElementById('imageUploadInput').click();
+    }
+
+    async function handleImageUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const overlay = document.getElementById('editOverlay');
+                const imgElement = document.createElement('img');
+                imgElement.className = 'draggable-image';
+                imgElement.src = event.target.result;
+                imgElement.style.left = '50px';
+                imgElement.style.top = '50px';
+
+                makeDraggable(imgElement);
+                overlay.appendChild(imgElement);
+                activeElements.push(imgElement);
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function makeDraggable(element) {
+        let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+
+        element.onmousedown = function(e) {
+            e.preventDefault();
+            pos3 = e.clientX;
+            pos4 = e.clientY;
+            document.onmouseup = closeDragElement;
+            document.onmousemove = elementDrag;
+        };
+
+        function elementDrag(e) {
+            e.preventDefault();
+            pos1 = pos3 - e.clientX;
+            pos2 = pos4 - e.clientY;
+            pos3 = e.clientX;
+            pos4 = e.clientY;
+            element.style.top = (element.offsetTop - pos2) + "px";
+            element.style.left = (element.offsetLeft - pos1) + "px";
+        }
+
+        function closeDragElement() {
+            document.onmouseup = null;
+            document.onmousemove = null;
+        }
+    }
+
+    function enableDrawMode() {
+        editMode = 'draw';
+        const canvas = document.getElementById('pdfCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        canvas.style.cursor = 'crosshair';
+
+        canvas.onmousedown = function(e) {
+            isDrawing = true;
+            lastX = e.offsetX;
+            lastY = e.offsetY;
+        };
+
+        canvas.onmousemove = function(e) {
+            if (!isDrawing) return;
+
+            ctx.strokeStyle = currentColor.startsWith('#') ? currentColor : `#${currentColor}`;
+            ctx.lineWidth = parseInt(currentFontSize) / 2;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.stroke();
+
+            lastX = e.offsetX;
+            lastY = e.offsetY;
+        };
+
+        canvas.onmouseup = function() {
+            isDrawing = false;
+        };
+
+        canvas.onmouseout = function() {
+            isDrawing = false;
+        };
+    }
+
+    function enableHighlightMode() {
+        editMode = 'highlight';
+        const canvas = document.getElementById('pdfCanvas');
+        const ctx = canvas.getContext('2d');
+        let isHighlighting = false;
+        let startX = 0;
+        let startY = 0;
+
+        canvas.style.cursor = 'crosshair';
+
+        canvas.onmousedown = function(e) {
+            isHighlighting = true;
+            startX = e.offsetX;
+            startY = e.offsetY;
+        };
+
+        canvas.onmousemove = function(e) {
+            if (!isHighlighting) return;
+
+            // Clear previous rectangle
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw new rectangle
+            ctx.fillStyle = (currentColor.startsWith('#') ? currentColor : `#${currentColor}`) + '60';
+            ctx.fillRect(startX, startY, e.offsetX - startX, e.offsetY - startY);
+        };
+
+        canvas.onmouseup = function(e) {
+            if (isHighlighting) {
+                isHighlighting = false;
+                // Finalize the highlight
+                ctx.fillStyle = (currentColor.startsWith('#') ? currentColor : `#${currentColor}`) + '60';
+                ctx.fillRect(startX, startY, e.offsetX - startX, e.offsetY - startY);
+            }
+        };
+    }
+
+    function enableEraseMode() {
+        editMode = 'erase';
+        const canvas = document.getElementById('pdfCanvas');
+        canvas.style.cursor = 'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><path d=\'M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z\'></path><line x1=\'18\' y1=\'9\' x2=\'12\' y2=\'15\'></line><line x1=\'12\' y1=\'9\' x2=\'18\' y2=\'15\'></line></svg>") 12 12, auto';
+
+        canvas.onmousedown = function(e) {
+            const ctx = canvas.getContext('2d');
+            const eraseSize = parseInt(currentFontSize) * 2;
+
+            ctx.clearRect(e.offsetX - eraseSize/2, e.offsetY - eraseSize/2, eraseSize, eraseSize);
+
+            function eraseMove(e) {
+                ctx.clearRect(e.offsetX - eraseSize/2, e.offsetY - eraseSize/2, eraseSize, eraseSize);
+            }
+
+            function stopErasing() {
+                canvas.onmousemove = null;
+                canvas.onmouseup = null;
+            }
+
+            canvas.onmousemove = eraseMove;
+            canvas.onmouseup = stopErasing;
+        };
+    }
+
+    function deleteSelected() {
+        if (activeTextElement) {
+            activeTextElement.remove();
+            activeTextElement = null;
+            return;
+        }
+
+        if (activeElements.length > 0) {
+            const lastElement = activeElements.pop();
+            lastElement.remove();
+        }
+    }
+
+    async function savePdf() {
+        try {
+            // Get the canvas with all drawings
+            const canvas = document.getElementById('pdfCanvas');
+            const canvasDataUrl = canvas.toDataURL('image/png');
+
+            // Load the original PDF
+            const { PDFDocument, rgb } = PDFLib;
+            const pdfDoc = await PDFDocument.load(pdfBytes);
+            const page = pdfDoc.getPage(currentPage - 1); // PDFLib uses 0-based indexing
+
+            // Embed the canvas image
+            const pngImage = await pdfDoc.embedPng(canvasDataUrl);
+            const { width, height } = pngImage.scale(1);
+            page.drawImage(pngImage, {
+                x: 0,
+                y: 0,
+                width: width,
+                height: height,
+            });
+
+            // Embed text elements
+            const textElements = document.querySelectorAll('.editable-text');
+            for (const element of textElements) {
+                const rect = element.getBoundingClientRect();
+                const canvasRect = canvas.getBoundingClientRect();
+
+                const x = rect.left - canvasRect.left;
+                const y = canvas.height - (rect.bottom - canvasRect.top); // Adjust Y coordinate for PDF
+
+                const fontSize = parseInt(element.style.fontSize) || 12;
+                const color = element.style.color || '#000000';
+
+                // Convert hex color to RGB properly
+                let rgbColor = hexToRgb(color);
+                if (!rgbColor) {
+                    console.warn(`Invalid color format: ${color}, using black as fallback`);
+                    rgbColor = { r: 0, g: 0, b: 0 };
+                }
+
+                page.drawText(element.textContent, {
+                    x: x,
+                    y: y,
+                    size: fontSize,
+                    color: rgb(rgbColor.r / 255, rgbColor.g / 255, rgbColor.b / 255),
+                });
+            }
+
+            // Save the modified PDF
+            const modifiedPdfBytes = await pdfDoc.save();
+
+            // Create a Blob and download link
+            const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+
+            document.getElementById('editorSection').style.display = 'none';
+            document.getElementById('downloadSection').style.display = 'block';
+            document.getElementById('downloadLink').href = url;
+            document.getElementById('downloadLink').download = `edited_${currentFileId}.pdf`;
+
+        } catch (error) {
+            alert('Error saving PDF: ' + error.message);
+            console.error(error);
+        }
+    }
+
+    function hexToRgb(hex) {
+        if (!hex) return null;
+
+        // Remove # if present
+        hex = hex.replace('#', '');
+
+        // Validate hex format (3 or 6 characters)
+        if (!/^([0-9A-F]{3}){1,2}$/i.test(hex)) {
+            console.error(`Invalid hex color: ${hex}`);
+            return null;
+        }
+
+        // Expand shorthand form (e.g. "03F") to full form (e.g. "0033FF")
+        if (hex.length === 3) {
+            hex = hex.split('').map(char => char + char).join('');
+        }
+
+        // Parse r, g, b values
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+
+        return { r, g, b };
+    }
+
+    function resetEditor() {
+        document.getElementById('downloadSection').style.display = 'none';
+        document.getElementById('uploadSection').style.display = 'block';
+        document.getElementById('pdfFileInput').value = '';
+        currentFileId = null;
+        currentPage = 1;
+        totalPages = 1;
+        pdfBytes = null;
+
+        // Clear the editor
+        const canvas = document.getElementById('pdfCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        document.getElementById('editOverlay').innerHTML = '';
+        activeElements = [];
+        activeTextElement = null;
+    }
+</script>
+{% endblock %}

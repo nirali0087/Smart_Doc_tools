@@ -1,0 +1,102 @@
+{% extends "tools/base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">File Format Converter</h2>
+
+    <div class="card shadow">
+        <div class="card-body">
+            <form id="converter-form" method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="file-input" class="form-label">Select a file to convert:</label>
+                    <input class="form-control" type="file" id="file-input" name="file" required>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="source-ext" class="form-label">Source Format:</label>
+                        <input type="text" class="form-control" id="source-ext" readonly>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label for="target-format" class="form-label">Convert To:</label>
+                        <select class="form-select" id="target-format" name="target_format" required disabled>
+                            <option value="">Select target format</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="convert-btn" disabled>
+                    <i class="fas fa-exchange-alt me-2"></i>Convert File
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Conversion table remains the same -->
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('file-input');
+    const sourceExt = document.getElementById('source-ext');
+    const targetFormat = document.getElementById('target-format');
+    const convertBtn = document.getElementById('convert-btn');
+    const form = document.getElementById('converter-form');
+
+    // Conversion mapping (client-side fallback)
+    const conversionMap = {
+        'xml': ['json', 'csv', 'yaml'],
+        'json': ['xml', 'csv', 'yaml'],
+        'csv': ['json', 'xls', 'xlsx'],
+        'xlsx': ['csv', 'pdf'],
+        'xls': ['csv', 'pdf'],
+        'md': ['html', 'pdf', 'docx']
+    };
+
+    fileInput.addEventListener('change', function() {
+        const fileName = this.files[0]?.name;
+        if (fileName) {
+            const ext = fileName.split('.').pop().toLowerCase();
+            sourceExt.value = '.' + ext;
+
+            // Clear previous options
+            targetFormat.innerHTML = '<option value="">Select target format</option>';
+
+            // Check if extension is supported
+            if (conversionMap[ext]) {
+                // Add available conversion options
+                conversionMap[ext].forEach(option => {
+                    const opt = document.createElement('option');
+                    opt.value = option;
+                    opt.textContent = '.' + option;
+                    targetFormat.appendChild(opt);
+                });
+
+                targetFormat.disabled = false;
+                convertBtn.disabled = false;
+            } else {
+                targetFormat.innerHTML = '<option value="">No conversion options available</option>';
+                targetFormat.disabled = true;
+                convertBtn.disabled = true;
+            }
+        } else {
+            sourceExt.value = '';
+            targetFormat.innerHTML = '<option value="">Select target format</option>';
+            targetFormat.disabled = true;
+            convertBtn.disabled = true;
+        }
+    });
+
+    // Fallback form submission if fetch fails
+    form.addEventListener('submit', function(e) {
+        if (targetFormat.disabled || !targetFormat.value) {
+            e.preventDefault();
+            alert('Please select a valid target format');
+        }
+    });
+});
+</script>
+{% endblock %}

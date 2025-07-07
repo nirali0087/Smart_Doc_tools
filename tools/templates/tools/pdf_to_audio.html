@@ -1,0 +1,57 @@
+{% extends "tools/base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">PDF to Audio Converter</h2>
+    
+    {% if message %}
+        <div class="alert alert-info">{{ message }}</div>
+    {% endif %}
+    
+    <div class="card shadow">
+        <div class="card-body">
+            <h5 class="card-title">Upload PDF File</h5>
+            <form method="post" enctype="multipart/form-data" class="mb-4">
+                {% csrf_token %}
+                <div class="form-group">
+                    <div class="custom-file">
+                        <input type="file" class="custom-file-input" id="pdfFile" name="pdf_file" accept=".pdf" required>
+                        <label class="custom-file-label" for="pdfFile">Choose PDF file...</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Convert to Audio</button>
+            </form>
+            
+            {% if audio_file %}
+                <div class="mt-4">
+                    <h5>Audio Output</h5>
+                    <audio controls class="w-100">
+                        <source src="{{ audio_file }}" type="audio/mpeg">
+                        Your browser does not support the audio element.
+                    </audio>
+                    <div class="mt-2">
+                        <a href="{{ audio_file }}" class="btn btn-success btn-sm" download>
+                            <i class="fas fa-download"></i> Download Audio
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Update file input label with selected filename
+    document.querySelector('.custom-file-input').addEventListener('change', function(e) {
+        var fileName = e.target.files[0].name;
+        var nextSibling = e.target.nextElementSibling;
+        nextSibling.innerText = fileName;
+    });
+</script>
+
+<style>
+    .custom-file-input:lang(en)~.custom-file-label::after {
+        content: "Browse";
+    }
+</style>
+{% endblock %}

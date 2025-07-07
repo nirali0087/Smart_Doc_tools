@@ -1,0 +1,116 @@
+{% extends 'tools/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Unlock PDF</h4>
+                </div>
+                <div class="card-body">
+                    <form id="unlockForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="pdfFile" class="form-label">Select PDF File</label>
+                            <input class="form-control" type="file" id="pdfFile" name="pdf_file" accept=".pdf" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" name="password" required>
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="showPassword">
+                            <label class="form-check-label" for="showPassword">Show password</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100" id="unlockBtn">
+                            <span id="buttonText">Unlock PDF</span>
+                            <span id="spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                        </button>
+                    </form>
+
+                    <div id="errorAlert" class="alert alert-danger mt-3 d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('unlockForm');
+    const unlockBtn = document.getElementById('unlockBtn');
+    const buttonText = document.getElementById('buttonText');
+    const spinner = document.getElementById('spinner');
+    const errorAlert = document.getElementById('errorAlert');
+    const showPassword = document.getElementById('showPassword');
+    const passwordField = document.getElementById('password');
+
+    // Toggle password visibility
+    showPassword.addEventListener('change', function() {
+        passwordField.type = this.checked ? 'text' : 'password';
+    });
+
+    // Form submission
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        // Reset error
+        errorAlert.classList.add('d-none');
+
+        // Show loading state
+        unlockBtn.disabled = true;
+        buttonText.textContent = 'Processing...';
+        spinner.classList.remove('d-none');
+
+        try {
+            const formData = new FormData(form);
+            const response = await fetch('{% url "tools:unlock_pdf" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                }
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Failed to unlock PDF');
+            }
+
+            // Handle PDF download
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'unlocked.pdf';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            a.remove();
+
+        } catch (error) {
+            errorAlert.textContent = error.message;
+            errorAlert.classList.remove('d-none');
+        } finally {
+            // Reset button state
+            unlockBtn.disabled = false;
+            buttonText.textContent = 'Unlock PDF';
+            spinner.classList.add('d-none');
+        }
+    });
+});
+</script>
+
+<style>
+.spinner-border {
+    vertical-align: middle;
+    margin-left: 5px;
+}
+</style>
+{% endblock %}

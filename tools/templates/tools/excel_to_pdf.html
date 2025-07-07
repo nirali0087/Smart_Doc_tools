@@ -1,0 +1,81 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-file-excel me-2 text-success"></i>Excel to PDF Converter</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="excel-to-pdf-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="excel_file" class="form-label">Select Excel file (.xlsx or .xls):</label>
+                        <div class="file-upload-container">
+                            <input class="file-upload-input" type="file" id="excel_file" name="excel_file" accept=".xls,.xlsx"  style="display: none;"required>
+                            <label for="excel_file" class="file-upload-label">
+                                <i class="fas fa-file-excel fa-3x mb-3 text-success"></i>
+                                <h5>Drag & Drop Excel File Here</h5>
+                                <p class="text-muted">or click to browse</p>
+
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Conversion Options:</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="fit_to_page" name="fit_to_page" checked>
+                            <label class="form-check-label" for="fit_to_page">
+                                Fit spreadsheet to page width
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="include_gridlines" name="include_gridlines" checked>
+                            <label class="form-check-label" for="include_gridlines">
+                                Include gridlines
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-exchange-alt me-2"></i>Convert to PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>About Excel to PDF Conversion</h5>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item">Converts Excel spreadsheets to PDF documents</li>
+                    <li class="list-group-item">Preserves formulas as values</li>
+                    <li class="list-group-item">Maintains cell formatting and styling</li>
+                    <li class="list-group-item">Multiple worksheet support</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('excel_file').addEventListener('change', function() {
+        const label = this.nextElementSibling.querySelector('.file-name');
+        if (this.files.length > 0) {
+            label.textContent = this.files[0].name;
+        } else {
+            label.textContent = 'No file chosen';
+        }
+    });
+
+    document.getElementById('excel-to-pdf-form').addEventListener('submit', function() {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Converting...';
+        submitBtn.disabled = true;
+    });
+</script>
+{% endblock %}

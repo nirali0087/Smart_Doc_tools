@@ -1,0 +1,284 @@
+{% extends 'tools/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4">Merge PDF Files</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="merge-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">PDF files to merge (drag to reorder):</label>
+
+                        <div id="file-upload-container" class="file-upload-container mb-3">
+                            <input class="file-upload-input" type="file" id="pdf_files" name="pdf_files" multiple accept=".pdf" style="display: none;">
+                            <label for="pdf_files" class="file-upload-label">
+                                <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary"></i>
+                                <h5>Drag & Drop PDF Files Here</h5>
+                                <p class="text-muted">or click to browse</p>
+                            </label>
+                        </div>
+
+                        <div id="file-list-container" class="mb-3">
+                            <ul id="file-list" class="list-group sortable">
+                                <!-- Files will be added here -->
+                            </ul>
+                        </div>
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <button type="button" id="add-more-files" class="btn btn-outline-primary">
+                                <i class="fas fa-plus me-2"></i>Add More Files
+                            </button>
+                            <button type="button" id="preview-merge" class="btn btn-outline-info" disabled>
+                                <i class="fas fa-eye me-2"></i>Preview Merged PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="merge-button" disabled>
+                        <i class="fas fa-object-group me-2"></i>Merge PDFs
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>How to merge PDFs</h5>
+                <ol class="list-group list-group-numbered">
+                    <li class="list-group-item">Click "Choose Files" and select the PDFs you want to merge</li>
+                    <li class="list-group-item">Drag and drop to reorder files if needed</li>
+                    <li class="list-group-item">Click "Preview" to see how the merged file will look</li>
+                    <li class="list-group-item">Click "Merge PDFs" when ready</li>
+                    <li class="list-group-item">Download your merged PDF file</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="previewModalLabel">Merged PDF Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <iframe id="pdf-preview" style="width:100%; height:600px; border:none;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="confirm-merge">
+                    <i class="fas fa-object-group me-2"></i>Merge and Download
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.14.0/Sortable.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const fileInput = document.getElementById('pdf_files');
+        const fileList = document.getElementById('file-list');
+        const addMoreBtn = document.getElementById('add-more-files');
+        const previewBtn = document.getElementById('preview-merge');
+        const mergeBtn = document.getElementById('merge-button');
+        const fileUploadContainer = document.getElementById('file-upload-container');
+        const previewModal = new bootstrap.Modal(document.getElementById('previewModal'));
+        const confirmMergeBtn = document.getElementById('confirm-merge');
+
+        // Initialize sortable for file list
+        new Sortable(fileList, {
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: updateFileInput
+        });
+
+        // Handle file selection
+        fileInput.addEventListener('change', function() {
+            handleFiles(this.files);
+            updateButtons();
+        });
+
+        // Add more files button
+        addMoreBtn.addEventListener('click', function() {
+            fileInput.click();
+        });
+
+        // Preview button
+        previewBtn.addEventListener('click', function() {
+            previewMergedPDF();
+        });
+
+        // Confirm merge from preview modal
+        confirmMergeBtn.addEventListener('click', function() {
+            document.getElementById('merge-form').submit();
+        });
+
+        // Drag and drop support
+        fileUploadContainer.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.classList.add('dragover');
+        });
+
+        fileUploadContainer.addEventListener('dragleave', function() {
+            this.classList.remove('dragover');
+        });
+
+        fileUploadContainer.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFiles(e.dataTransfer.files);
+                updateButtons();
+            }
+        });
+
+        function handleFiles(files) {
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                if (file.type !== 'application/pdf') continue;
+
+                const listItem = document.createElement('li');
+                listItem.className = 'list-group-item d-flex justify-content-between align-items-center';
+                listItem.dataset.fileName = file.name;
+
+                listItem.innerHTML = `
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-file-pdf text-danger me-3"></i>
+                        <span class="file-name">${file.name}</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger remove-file">
+                        <i class="fas fa-times"></i>
+                    </button>
+                `;
+
+                fileList.appendChild(listItem);
+            }
+
+            // Add event listeners to remove buttons
+            document.querySelectorAll('.remove-file').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    this.closest('li').remove();
+                    updateFileInput();
+                    updateButtons();
+                });
+            });
+
+            updateFileInput();
+        }
+
+        function updateFileInput() {
+            // Create a new DataTransfer object
+            const dataTransfer = new DataTransfer();
+
+            // Get files in current order
+            const fileItems = Array.from(fileList.children);
+            const currentFiles = Array.from(fileInput.files);
+
+            // Reorder files based on the list
+            fileItems.forEach(item => {
+                const fileName = item.dataset.fileName;
+                const file = currentFiles.find(f => f.name === fileName);
+                if (file) {
+                    dataTransfer.items.add(file);
+                }
+            });
+
+            // Update the file input
+            fileInput.files = dataTransfer.files;
+        }
+
+        function updateButtons() {
+            const hasFiles = fileList.children.length >= 2;
+            previewBtn.disabled = !hasFiles;
+            mergeBtn.disabled = !hasFiles;
+        }
+
+        function previewMergedPDF() {
+            const formData = new FormData(document.getElementById('merge-form'));
+            formData.append('preview', 'true');
+
+            // Show loading state
+            previewBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generating Preview...';
+            previewBtn.disabled = true;
+
+            // Create an iframe for the preview
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.name = 'pdf-preview-iframe';
+            document.body.appendChild(iframe);
+
+            // Set up message listener for the preview response
+            window.addEventListener('message', function(e) {
+                if (e.data.type === 'pdf-preview') {
+                    document.getElementById('pdf-preview').src = e.data.url;
+                    previewModal.show();
+
+                    // Reset button state
+                    previewBtn.innerHTML = '<i class="fas fa-eye me-2"></i>Preview Merged PDF';
+                    previewBtn.disabled = false;
+
+                    // Remove the iframe
+                    document.body.removeChild(iframe);
+                }
+            });
+
+            // Submit the form to the iframe
+            const form = document.getElementById('merge-form');
+            form.target = 'pdf-preview-iframe';
+            form.submit();
+
+            // Reset form target after submission
+            setTimeout(() => {
+                form.target = '_self';
+            }, 100);
+        }
+    });
+</script>
+
+<style>
+    .file-upload-container {
+        border: 2px dashed #ccc;
+        padding: 2rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-bottom: 1rem;
+    }
+
+    .file-upload-container.dragover {
+        border-color: #0d6efd;
+        background-color: rgba(13, 110, 253, 0.05);
+    }
+
+    .file-upload-label {
+        cursor: pointer;
+    }
+
+    .sortable-ghost {
+        opacity: 0.5;
+        background: #c8ebfb;
+    }
+
+    #file-list .list-group-item {
+        cursor: move;
+    }
+
+    #file-list .remove-file {
+        visibility: hidden;
+    }
+
+    #file-list .list-group-item:hover .remove-file {
+        visibility: visible;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "tools/base.html" %}
+<!--{% load static %}-->
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-file-powerpoint me-2"></i>
+                        PDF to PowerPoint Converter
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form id="convertForm" method="post" action="{% url 'tools:pdf_to_powerpoint' %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="pdfFile" class="form-label">Select PDF File</label>
+                            <input class="form-control" type="file" id="pdfFile" name="pdf_file" accept=".pdf" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100" id="convertBtn">
+                            <i class="fas fa-exchange-alt me-2"></i>
+                            <span id="btnText">Convert to PowerPoint</span>
+                            <span id="spinner" class="spinner-border spinner-border-sm d-none"></span>
+                        </button>
+                    </form>
+
+
+                    <div id="error" class="alert alert-danger mt-3 d-none">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <span id="errorMessage"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h5><i class="fas fa-info-circle text-primary me-2"></i>How it works:</h5>
+                    <ol class="mb-0">
+                        <li>Upload your PDF file</li>
+                        <li>Each page will become a PowerPoint slide</li>
+                        <li>Download the converted PowerPoint file</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('convertForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const form = e.target;
+    const convertBtn = document.getElementById('convertBtn');
+    const btnText = document.getElementById('btnText');
+    const spinner = document.getElementById('spinner');
+    const errorDiv = document.getElementById('error');
+    const errorMessage = document.getElementById('errorMessage');
+
+    // Reset UI
+    errorDiv.classList.add('d-none');
+
+    // Show loading state
+    convertBtn.disabled = true;
+    btnText.textContent = 'Converting...';
+    spinner.classList.remove('d-none');
+
+    // Submit form
+    fetch('{% url "tools:pdf_to_powerpoint" %}', {
+        method: 'POST',
+        body: new FormData(form),
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.blob();
+    })
+    .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'converted.pptx';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+    })
+
+    .catch(error => {
+        errorMessage.textContent = error.error || 'Conversion failed';
+        errorDiv.classList.remove('d-none');
+    })
+    .finally(() => {
+        convertBtn.disabled = false;
+        btnText.textContent = 'Convert to PowerPoint';
+        spinner.classList.add('d-none');
+    });
+});
+</script>
+
+<style>
+.card {
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.card-header {
+    border-radius: 8px 8px 0 0 !important;
+}
+
+#convertBtn {
+    transition: all 0.2s;
+}
+
+#convertBtn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,334 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 text-center mb-5">
+        <h1 class="display-4">Smart Tools for Smarter Docs Solutions</h1>
+        <p class="lead">Merge, split, compress, edit, and convert files for free</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12 mb-4">
+        <h3 class="text-center mb-4"><i class="fas fa-file-pdf text-danger me-2"></i>PDF Tools</h3>
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-object-group fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Merge PDF</h5>
+                        <p class="card-text">Combine multiple PDF files into one document.</p>
+                        <a href="{% url 'tools:merge' %}" class="btn btn-primary">Merge PDFs</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-cut fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Split PDF</h5>
+                        <p class="card-text">Extract pages or split a PDF into multiple files.</p>
+                        <a href="{% url 'tools:split' %}" class="btn btn-primary">Split PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-compress-alt fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Compress PDF</h5>
+                        <p class="card-text">Reduce file size while maintaining quality.</p>
+                        <a href="{% url 'tools:compress' %}" class="btn btn-primary">Compress PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-lock fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Protect PDF</h5>
+                        <p class="card-text">Add password protection to your PDF files.</p>
+                        <a href="{% url 'tools:protect_pdf' %}" class="btn btn-primary">Protect PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-unlock fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Unlock PDF</h5>
+                        <p class="card-text">Remove password protection from PDF files.</p>
+                        <a href="{% url 'tools:unlock_pdf' %}" class="btn btn-primary">Unlock PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-edit fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Edit PDF</h5>
+                        <p class="card-text">Modify text, images, and pages in your PDF.</p>
+                        <a href="{% url 'tools:edit_pdf' %}" class="btn btn-primary">Edit PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-stamp fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Watermark PDF</h5>
+                        <p class="card-text">Add text or image watermarks to your PDF.</p>
+                        <a href="{% url 'tools:watermark_pdf' %}" class="btn btn-primary">Watermark PDF</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-export fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Extract Text</h5>
+                        <p class="card-text">Extract text content from PDF documents.</p>
+                        <a href="{% url 'tools:extract_text' %}" class="btn btn-primary">Extract Text</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-stamp fa-stack-2x text-primary mb-3"></i>
+                        <i class="fas fa-slash fa-stack-2x text-primary mb-3"></i>
+                        <br><br>
+                        <h5 class="card-title">Remove Watermark</h5>
+                        <p class="card-text">Remove watermarks from PDF documents.</p>
+                        <a href="{% url 'tools:compress_image' %}" class="btn btn-primary">Remove Watermark</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-code fa-3x text-primary mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-pdf fa-3x text-danger"></i>
+                        <h5 class="card-title">HTML to PDF</h5>
+                        <p class="card-text">Convert HTML files or web pages to PDF.</p>
+                        <a href="{% url 'tools:html_to_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <span class="fa-stack fa-2x mb-3">
+<!--                            <i class="fas fa-file-pdf fa-stack-2x text-primary opacity-75"></i>-->
+                            <i class="fas fa-eye fa-stack-2x text-primary"></i>
+                        </span>
+                        <h5 class="card-title">OCR to PDF</h5>
+                        <p class="card-text">Convert HTML files or web pages to PDF.</p>
+                        <a href="{% url 'tools:ocr_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+            <div class="card tool-card h-100">
+                <div class="card-body text-center">
+
+                        <i class="fas fa-microphone-alt fa-3x text-primary opacity-75"></i>
+                    <h5 class="card-title">PDF to Audio</h5>
+                    <p class="card-text">Convert PDF files into spoken audio using text-to-speech technology.</p>
+                    <a href="{% url 'tools:pdf_to_audio' %}" class="btn btn-primary">Convert Now</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12 mb-4">
+        <h3 class="text-center mb-4"><i class="fas fa-exchange-alt text-info me-2"></i>Convert to PDF</h3>
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-word fa-3x text-primary mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-pdf fa-3x text-danger"></i>
+                        <h5 class="card-title">Word to PDF</h5>
+                        <p class="card-text">Convert DOC/DOCX files to PDF format.</p>
+                        <a href="{% url 'tools:word_to_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-excel fa-3x text-success mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-pdf fa-3x text-danger"></i>
+                        <h5 class="card-title">Excel to PDF</h5>
+                        <p class="card-text">Convert XLS/XLSX files to PDF format.</p>
+                        <a href="{% url 'tools:excel_to_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-powerpoint fa-3x text-danger mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-pdf fa-3x text-danger"></i>
+                        <h5 class="card-title">PPT to PDF</h5>
+                        <p class="card-text">Convert PPT/PPTX files to PDF format.</p>
+                        <a href="{% url 'tools:powerpoint_to_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-image fa-3x text-info mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-pdf fa-3x text-danger"></i>
+                        <h5 class="card-title">Images to PDF</h5>
+                        <p class="card-text">Convert JPG, PNG to PDF documents.</p>
+                        <a href="{% url 'tools:image_to_pdf' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12 mb-4">
+        <h3 class="text-center mb-4"><i class="fas fa-exchange-alt text-warning me-2"></i>Convert From PDF</h3>
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-word fa-3x text-primary"></i>
+                        <h5 class="card-title">PDF to Word</h5>
+                        <p class="card-text">Convert PDF to editable DOC/DOCX format.</p>
+                        <a href="{% url 'tools:pdf_to_word' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-excel fa-3x text-success"></i>
+                        <h5 class="card-title">PDF to Excel</h5>
+                        <p class="card-text">Extract tables from PDF to XLS/XLSX.</p>
+                        <a href="{% url 'tools:pdf_to_excel' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-powerpoint fa-3x text-danger"></i>
+                        <h5 class="card-title">PDF to PPT</h5>
+                        <p class="card-text">Convert PDF to PowerPoint slides.</p>
+                        <a href="{% url 'tools:pdf_to_powerpoint' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-file-pdf fa-3x text-danger mb-3"></i>
+                        <i class="fas fa-arrow-right arrow-animate fa-2x mx-2"></i>
+                        <i class="fas fa-file-image fa-3x text-info"></i>
+                        <h5 class="card-title">PDF to Images</h5>
+                        <p class="card-text">Convert PDF pages to JPG/PNG images.</p>
+                        <a href="{% url 'tools:pdf_to_images' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12 mb-4">
+        <h3 class="text-center mb-4">
+            <i class="fas fa-exchange-alt text-info me-2"></i> Image Format Converter
+        </h3>
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <span class="fa-stack fa-2x mb-3">
+                            <i class="fas fa-file-image fa-stack-2x text-info"></i>
+                            <i class="fas fa-sync-alt text-primary opacity-75 position-absolute" style="bottom: -10px; left: 80%; transform: translateX(-50%); font-size: 2.5rem;"></i>
+                        </span>
+                        <h5 class="card-title">Image Converter</h5>
+                        <p class="card-text">Convert images to and from formats like JPG, PNG, and WEBP.</p>
+                        <a href="{% url 'tools:image_converter' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-6">
+                <div class="card tool-card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-code fa-3x text-success mb-3"></i>
+                        <h5 class="card-title">Code Converter</h5>
+                        <p class="card-text">Convert between different code formats and markup languages.</p>
+                        <a href="{% url 'tools:converter-tool' %}" class="btn btn-primary">Convert Now</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="card-title"><i class="fas fa-question-circle text-primary me-2"></i>How it works</h5>
+                        <ol class="list-group list-group-numbered">
+                            <li class="list-group-item border-0">Select the tool you need</li>
+                            <li class="list-group-item border-0">Upload your files</li>
+                            <li class="list-group-item border-0">Process your files</li>
+                            <li class="list-group-item border-0">Download the result</li>
+                        </ol>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="card-title"><i class="fas fa-shield-alt text-success me-2"></i>Security Guarantee</h5>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item border-0"><i class="fas fa-check-circle text-success me-2"></i>Files processed in your browser</li>
+                            <li class="list-group-item border-0"><i class="fas fa-check-circle text-success me-2"></i>No server storage of your files</li>
+                            <li class="list-group-item border-0"><i class="fas fa-check-circle text-success me-2"></i>Automatic deletion after processing</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

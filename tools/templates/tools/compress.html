@@ -1,0 +1,135 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-compress-alt me-2"></i>Compress PDF File</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="compress-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="pdf_files" class="form-label">Select PDF file to compress:</label>
+                        <div id="file-upload-container" class="file-upload-container mb-3">
+                            <input class="file-upload-input" type="file" id="pdf_files" name="pdf_files" multiple accept=".pdf" style="display: none;">
+                            <label for="pdf_files" class="file-upload-label">
+                                <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary"></i>
+                                <h5>Drag & Drop PDF Files Here</h5>
+                                <p class="text-muted">or click to browse</p>
+                            </label>
+                        </div>
+                        <div id="pdf-preview" class="mt-3"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Compression Level:</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="compression_level" id="low_compression" value="low" checked>
+                            <label class="form-check-label" for="low_compression">
+                                Low Compression (Better Quality)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="compression_level" id="medium_compression" value="medium">
+                            <label class="form-check-label" for="medium_compression">
+                                Medium Compression (Balanced)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="compression_level" id="high_compression" value="high">
+                            <label class="form-check-label" for="high_compression">
+                                High Compression (Smaller File)
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-compress-alt me-2"></i>Compress PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>How to compress PDFs</h5>
+                <ol class="list-group list-group-numbered">
+                    <li class="list-group-item">Upload your PDF file</li>
+                    <li class="list-group-item">Select your preferred compression level</li>
+                    <li class="list-group-item">Click "Compress PDF"</li>
+                    <li class="list-group-item">Download your compressed PDF file</li>
+                </ol>
+
+                <div class="mt-3">
+                    <h6><i class="fas fa-lightbulb me-2 text-warning"></i>Compression Tips:</h6>
+                    <ul class="list-unstyled">
+                        <li><i class="fas fa-check-circle text-success me-2"></i>Low compression maintains original quality</li>
+                        <li><i class="fas fa-check-circle text-success me-2"></i>Medium compression offers good balance</li>
+                        <li><i class="fas fa-check-circle text-success me-2"></i>High compression maximizes space savings</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // File upload display
+    document.getElementById('pdf_file').addEventListener('change', function() {
+        const label = this.nextElementSibling.querySelector('.file-name');
+        if (this.files.length > 0) {
+            label.textContent = this.files[0].name;
+
+            // Show file size information
+            const fileSize = (this.files[0].size / 1024 / 1024).toFixed(2);
+            label.textContent += ` (${fileSize} MB)`;
+        } else {
+            label.textContent = 'No file chosen';
+        }
+    });
+
+    // PDF preview functionality
+    const pdfInput = document.getElementById('pdf_file');
+    const previewDiv = document.getElementById('pdf-preview');
+
+    pdfInput.addEventListener('change', function() {
+        if (this.files && this.files[0]) {
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                previewDiv.innerHTML = `
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">${pdfInput.files[0].name}</h5>
+                            <p class="card-text">${(pdfInput.files[0].size / 1024).toFixed(2)} KB</p>
+                            <embed src="${e.target.result}" width="100%" height="300px" type="application/pdf">
+                            <div class="mt-2">
+                                <span class="badge bg-info">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Original size: ${(pdfInput.files[0].size / 1024).toFixed(2)} KB
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            reader.readAsDataURL(this.files[0]);
+        } else {
+            previewDiv.innerHTML = '';
+        }
+    });
+
+    // Form submission feedback
+    const form = document.getElementById('compress-form');
+    form.addEventListener('submit', function() {
+        const submitBtn = form.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Compressing...';
+        submitBtn.disabled = true;
+    });
+</script>
+{% endblock %}

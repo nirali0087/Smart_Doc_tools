@@ -1,0 +1,74 @@
+{% extends "tools/base.html" %}
+<!--{% load static %}-->
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-file-powerpoint me-2 text-danger"></i>PowerPoint to PDF Converter</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="powerpoint-to-pdf-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="ppt_file" class="form-label">Select PowerPoint file (.pptx or .ppt):</label>
+                        <div class="file-upload-container">
+                            <input class="file-upload-input" type="file" id="ppt_file" name="ppt_file" accept=".ppt,.pptx" style="display: none;"required>
+                            <label for="ppt_file" class="file-upload-label">
+                                <i class="fas fa-file-powerpoint fa-3x mb-3 text-danger"></i>
+                                <h5>Drag & Drop PowerPoint File Here</h5>
+                                <p class="text-muted">or click to browse</p>
+                                <span class="file-name">No file chosen</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="preserve_animations" name="preserve_animations">
+                            <label class="form-check-label" for="preserve_animations">
+                                Preserve slide animations (as static images)
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-exchange-alt me-2"></i>Convert to PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>About PowerPoint to PDF Conversion</h5>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item">Converts PPT and PPTX files to PDF format</li>
+                    <li class="list-group-item">Maintains original slide layout and design</li>
+                    <li class="list-group-item">Option to preserve animations as static images</li>
+                    <li class="list-group-item">High-quality conversion with vector graphics</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('ppt_file').addEventListener('change', function() {
+        const label = this.nextElementSibling.querySelector('.file-name');
+        if (this.files.length > 0) {
+            label.textContent = this.files[0].name;
+        } else {
+            label.textContent = 'No file chosen';
+        }
+    });
+
+    document.getElementById('powerpoint-to-pdf-form').addEventListener('submit', function() {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Converting...';
+        submitBtn.disabled = true;
+    });
+</script>
+{% endblock %}

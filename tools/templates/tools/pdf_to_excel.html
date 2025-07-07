@@ -1,0 +1,79 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-file-pdf me-2 text-danger"></i>PDF to Excel Converter</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="pdf-to-excel-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="pdf_file" class="form-label">Select PDF file containing tables:</label>
+                        <div class="file-upload-container">
+                            <input class="file-upload-input" type="file" id="pdf_file" name="pdf_file" accept=".pdf" style="display: none;" required>
+                            <label for="pdf_file" class="file-upload-label">
+                                <i class="fas fa-file-pdf fa-3x mb-3 text-danger"></i>
+                                <h5>Drag & Drop PDF File Here</h5>
+                                <p class="text-muted">or click to browse</p>
+                                <span class="file-name">No file chosen</span>
+                            </label>
+                        </div>
+                        <div id="pdf-preview" class="mt-3"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="excel_format" class="form-label">Output Format:</label>
+                        <select class="form-select" id="excel_format" name="excel_format">
+                            <option value="xlsx">Excel Workbook (.xlsx)</option>
+                            <option value="xls">Excel 97-2003 (.xls)</option>
+                            <option value="csv">CSV (.csv)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="detect_tables" name="detect_tables" checked>
+                            <label class="form-check-label" for="detect_tables">
+                                Auto-detect tables
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-exchange-alt me-2"></i>Convert to Excel
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>About PDF to Excel Conversion</h5>
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    This works best with PDFs containing clear table structures.
+                </div>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item">Extracts tables from PDF to Excel format</li>
+                    <li class="list-group-item">Preserves numerical data and text</li>
+                    <li class="list-group-item">Multiple output format options</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/pdf-preview.js' %}"></script>
+<script>
+    document.getElementById('pdf-to-excel-form').addEventListener('submit', function() {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Converting...';
+        submitBtn.disabled = true;
+    });
+</script>
+{% endblock %}

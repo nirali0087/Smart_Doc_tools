@@ -1,0 +1,159 @@
+{% extends "tools/base.html" %}
+
+{% block title %}OCR PDF Converter{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">Convert PDF to Searchable PDF</h3>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">
+                        Transform scanned PDFs or image-based PDFs into searchable and selectable PDF documents using OCR technology.
+                    </p>
+
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> Supported formats: PDF, JPG, PNG, TIFF (embedded in PDF)
+                    </div>
+
+                    <form id="ocrForm" method="post" enctype="multipart/form-data" action="{% url 'tools:ocr_pdf' %}">
+                        {% csrf_token %}
+
+                        <div class="form-group mb-4">
+                            <label for="pdfFile" class="form-label">Select PDF File:</label>
+                            <div class="custom-file">
+                                <input type="file" class="custom-file-input" id="pdfFile" name="pdf_file" accept=".pdf,.PDF" required>
+                                <label class="custom-file-label" for="pdfFile" id="fileLabel">Choose file...</label>
+                            </div>
+                            <small class="form-text text-muted">Max file size: 50MB</small>
+                        </div>
+
+                        <div class="form-group mb-4">
+                            <label class="form-label">OCR Language:</label>
+                            <select class="form-control" name="language">
+                                <option value="eng" selected>English</option>
+                                <option value="fra">French</option>
+                                <option value="deu">German</option>
+                                <option value="spa">Spanish</option>
+                                <option value="chi_sim">Chinese (Simplified)</option>
+                                <option value="ara">Arabic</option>
+                                <!-- Add more languages as needed -->
+                            </select>
+                        </div>
+
+                        <div class="form-group form-check mb-4">
+                            <input type="checkbox" class="form-check-input" id="preserveLayout" name="preserve_layout" checked>
+                            <label class="form-check-label" for="preserveLayout">Preserve original layout</label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg btn-block" id="convertBtn">
+                            <i class="fas fa-magic"></i> Convert PDF
+                        </button>
+                    </form>
+
+                    <div id="progressContainer" class="mt-4 d-none">
+                        <div class="progress mb-3">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+                        </div>
+                        <p class="text-center" id="statusText">Processing your document...</p>
+                    </div>
+
+                    <div id="resultContainer" class="mt-4 d-none">
+                        <div class="alert alert-success">
+                            <h4 class="alert-heading">Conversion Complete!</h4>
+                            <p>Your searchable PDF is ready to download.</p>
+                            <hr>
+                            <a id="downloadLink" href="#" class="btn btn-success btn-lg">
+                                <i class="fas fa-download"></i> Download PDF
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow mt-4">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-question-circle"></i> How It Works</h5>
+                    <ol class="pl-3">
+                        <li>Upload your non-searchable PDF document</li>
+                        <li>Our system will extract text using advanced OCR</li>
+                        <li>The text layer is added to your original document</li>
+                        <li>Download your new searchable PDF</li>
+                    </ol>
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle"></i> Note: Processing time depends on document size and complexity.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Update file input label
+    $('#pdfFile').on('change', function() {
+        var fileName = $(this).val().split('\\').pop();
+        $('#fileLabel').text(fileName || 'Choose file...');
+    });
+
+    // Handle form submission
+    $('#ocrForm').on('submit', function(e) {
+        e.preventDefault();
+
+        var form = $(this);
+        var formData = new FormData(form[0]);
+
+        // Show progress UI
+        $('#progressContainer').removeClass('d-none');
+        $('#convertBtn').prop('disabled', true);
+
+        // AJAX submission
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            xhr: function() {
+                var xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function(evt) {
+                    if (evt.lengthComputable) {
+                        var percentComplete = (evt.loaded / evt.total) * 100;
+                        $('#progressBar').css('width', percentComplete + '%');
+                    }
+                }, false);
+                return xhr;
+            },
+            success: function(response, status, xhr) {
+                // Handle successful response
+                var filename = xhr.getResponseHeader('Content-Disposition')
+                                .split('filename=')[1]
+                                .replace(/"/g, '');
+
+                // Create download link
+                var blob = new Blob([response], {type: 'application/pdf'});
+                var url = URL.createObjectURL(blob);
+                $('#downloadLink').attr('href', url).attr('download', filename);
+
+                // Show result
+                $('#progressContainer').addClass('d-none');
+                $('#resultContainer').removeClass('d-none');
+            },
+            error: function(xhr) {
+                // Handle error
+                $('#progressContainer').addClass('d-none');
+                var errorMsg = xhr.responseJSON ? xhr.responseJSON.error : 'An error occurred during processing';
+                alert('Error: ' + errorMsg);
+                $('#convertBtn').prop('disabled', false);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

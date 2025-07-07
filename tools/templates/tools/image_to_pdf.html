@@ -1,0 +1,125 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="row fade-in">
+    <div class="col-12">
+        <h2 class="mb-4"><i class="fas fa-file-image me-2 text-info"></i>Image to PDF Converter</h2>
+
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="image-to-pdf-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="image_files" class="form-label">Select image files:</label>
+                        <div class="file-upload-container">
+                            <input class="file-upload-input" type="file" id="image_files" name="image_files" style="display: none;" accept="image/*" multiple required>
+                            <label for="image_files" class="file-upload-label">
+                                <i class="fas fa-images fa-3x mb-3 text-info"></i>
+                                <h5>Drag & Drop Images Here</h5>
+                                <p class="text-muted">or click to browse</p>
+                                <span class="file-name">No files chosen</span>
+                            </label>
+                        </div>
+                        <div id="image-preview" class="mt-3 row g-2"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="page_size" class="form-label">Page Size:</label>
+                        <select class="form-select" id="page_size" name="page_size">
+                            <option value="A4">A4 (210 × 297 mm)</option>
+                            <option value="Letter">Letter (8.5 × 11 in)</option>
+                            <option value="Legal">Legal (8.5 × 14 in)</option>
+                            <option value="Match">Match Image Size</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="page_orientation" class="form-label">Orientation:</label>
+                        <select class="form-select" id="page_orientation" name="page_orientation">
+                            <option value="portrait">Portrait</option>
+                            <option value="landscape">Landscape</option>
+                            <option value="auto">Auto (Match Image)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="compress_images" name="compress_images">
+                            <label class="form-check-label" for="compress_images">
+                                Compress images to reduce PDF size
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-exchange-alt me-2"></i>Convert to PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-info-circle me-2 text-primary"></i>About Image to PDF Conversion</h5>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item">Converts JPG, PNG, BMP, GIF and other images to PDF</li>
+                    <li class="list-group-item">Supports multiple images in one PDF</li>
+                    <li class="list-group-item">Customizable page size and orientation</li>
+                    <li class="list-group-item">Image compression options available</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('image_files').addEventListener('change', function() {
+        const label = this.nextElementSibling.querySelector('.file-name');
+        const previewDiv = document.getElementById('image-preview');
+        previewDiv.innerHTML = '';
+
+        if (this.files.length > 0) {
+            label.textContent = `${this.files.length} files selected`;
+
+            Array.from(this.files).forEach((file, index) => {
+                if (index < 4) { // Limit preview to 4 images
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const col = document.createElement('div');
+                        col.className = 'col-md-3 col-6';
+                        col.innerHTML = `
+                            <div class="card">
+                                <img src="${e.target.result}" class="card-img-top" alt="${file.name}">
+                                <div class="card-body p-2">
+                                    <p class="card-text small text-truncate">${file.name}</p>
+                                    <p class="card-text small text-muted">${(file.size/1024).toFixed(1)} KB</p>
+                                </div>
+                            </div>
+                        `;
+                        previewDiv.appendChild(col);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            if (this.files.length > 4) {
+                const moreText = document.createElement('div');
+                moreText.className = 'col-12 text-center mt-2';
+                moreText.textContent = `+ ${this.files.length - 4} more images`;
+                previewDiv.appendChild(moreText);
+            }
+        } else {
+            label.textContent = 'No files chosen';
+        }
+    });
+
+    document.getElementById('image-to-pdf-form').addEventListener('submit', function() {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Converting...';
+        submitBtn.disabled = true;
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,174 @@
+{% extends 'tools/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="protect-container">
+    <h2 class="text-center mb-4">Protect PDF with Password</h2>
+
+    <div class="upload-section card" id="uploadSection">
+        <div class="card-body">
+            <form id="protectForm" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label for="pdfFile" class="form-label">Select PDF File</label>
+                    <input class="form-control" type="file" id="pdfFile" name="pdf_file" accept=".pdf" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="password" class="form-label">Set Password</label>
+                    <input type="password" class="form-control" id="password" name="password" required
+                           placeholder="Enter password to protect PDF">
+                    <div class="form-text">Minimum 6 characters recommended</div>
+                </div>
+
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="showPassword">
+                    <label class="form-check-label" for="showPassword">Show password</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-lock"></i> Protect PDF
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="result-section card" id="resultSection" style="display: none;">
+        <div class="card-body text-center">
+            <h3 class="text-success mb-3">
+                <i class="fas fa-check-circle"></i> PDF Protected Successfully!
+            </h3>
+
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> Remember this password - you'll need it to open the PDF
+            </div>
+
+            <a id="downloadLink" href="#" class="btn btn-success btn-lg mb-3">
+                <i class="fas fa-download"></i> Download Protected PDF
+            </a>
+
+            <button onclick="resetProtector()" class="btn btn-secondary">
+                <i class="fas fa-redo"></i> Protect Another PDF
+            </button>
+        </div>
+    </div>
+
+    <div class="features-section mt-5">
+        <h4 class="mb-3">How it works:</h4>
+        <ul class="list-group">
+            <li class="list-group-item">
+                <i class="fas fa-shield-alt text-primary me-2"></i> Strong 128-bit AES encryption
+            </li>
+            <li class="list-group-item">
+                <i class="fas fa-ban text-primary me-2"></i> Prevents printing, editing and copying
+            </li>
+            <li class="list-group-item">
+                <i class="fas fa-clock text-primary me-2"></i> Process takes just a few seconds
+            </li>
+        </ul>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle password visibility
+    document.getElementById('showPassword').addEventListener('change', function() {
+        const passwordField = document.getElementById('password');
+        passwordField.type = this.checked ? 'text' : 'password';
+    });
+
+    // Form submission
+    document.getElementById('protectForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const submitBtn = this.querySelector('button[type="submit"]');
+
+        // Validate password length
+        if (formData.get('password').length < 3) {
+            alert('Password must be at least 3 characters long');
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Protecting...';
+
+        fetch('{% url "tools:protect_pdf" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('uploadSection').style.display = 'none';
+                document.getElementById('resultSection').style.display = 'block';
+                document.getElementById('downloadLink').href = data.download_url;
+                document.getElementById('downloadLink').download = data.filename;
+            } else {
+                alert('Error: ' + (data.error || 'Failed to protect PDF'));
+            }
+        })
+        .catch(error => {
+            alert('An error occurred: ' + error);
+        })
+        .finally(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-lock"></i> Protect PDF';
+        });
+    });
+});
+
+function resetProtector() {
+    document.getElementById('protectForm').reset();
+    document.getElementById('uploadSection').style.display = 'block';
+    document.getElementById('resultSection').style.display = 'none';
+    document.getElementById('password').type = 'password';
+    document.getElementById('showPassword').checked = false;
+}
+</script>
+
+<style>
+.protect-container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.upload-section {
+    border: 2px dashed #6c757d;
+    background-color: #f8f9fa;
+}
+
+.result-section {
+    border: 2px solid #28a745;
+    background-color: #f0fff4;
+}
+
+.btn-primary {
+    background-color: #4a89dc;
+    border-color: #4a89dc;
+}
+
+.btn-success {
+    background-color: #5cb85c;
+    border-color: #5cb85c;
+}
+
+.features-section {
+    border-top: 1px solid #eee;
+    padding-top: 20px;
+}
+
+.list-group-item {
+    border-left: none;
+    border-right: none;
+}
+
+.fa-spinner {
+    margin-right: 5px;
+}
+</style>
+{% endblock %}

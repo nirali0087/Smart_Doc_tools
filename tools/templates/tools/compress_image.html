@@ -1,0 +1,84 @@
+{% extends "tools/base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">Image Compression Tool</h2>
+
+    {% if message %}
+        <div class="alert alert-{% if compressed_image %}success{% else %}danger{% endif %}">
+            {{ message }}
+            {% if original_size and compressed_size and reduction_percent %}
+                <br>
+                <small>
+                    Original: {{ original_size|floatformat:2 }} KB →
+                    Compressed: {{ compressed_size|floatformat:2 }} KB
+                    ({{ reduction_percent|floatformat:2 }}% reduction)
+                </small>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <div class="card shadow">
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="form-group">
+                    <label for="imageFile">Select Image (PNG, JPG, JPEG)</label>
+                    <div class="custom-file">
+                        <input type="file" class="custom-file-input" id="imageFile"
+                               name="image_file" accept="image/png, image/jpeg" required>
+                        <label class="custom-file-label" for="imageFile">Choose image...</label>
+                    </div>
+                </div>
+
+                <div class="form-row mt-3">
+                    <div class="col-md-6">
+                        <label for="targetSize">Target Size</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="targetSize"
+                                   name="target_size" min="1" step="0.1" value="100" required>
+                            <div class="input-group-append">
+                                <select class="custom-select" name="size_unit">
+                                    <option value="KB">KB</option>
+                                    <option value="MB">MB</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-4">
+                    <i class="fas fa-compress-alt"></i> Compress Image
+                </button>
+            </form>
+
+            {% if compressed_image %}
+                <div class="mt-5">
+                    <h4>Compressed Image</h4>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <img src="{{ compressed_image }}" class="card-img-top" alt="Compressed Image">
+                                <div class="card-body text-center">
+                                    <a href="{{ compressed_image }}" class="btn btn-success btn-sm" download>
+                                        <i class="fas fa-download"></i> Download
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Update file input label
+    document.querySelector('.custom-file-input').addEventListener('change', function(e) {
+        var fileName = e.target.files[0].name;
+        e.target.nextElementSibling.innerText = fileName;
+    });
+</script>
+{% endblock %}

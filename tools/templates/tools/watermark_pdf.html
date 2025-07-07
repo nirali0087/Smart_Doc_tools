@@ -1,0 +1,246 @@
+{% extends "tools/base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-5">
+    <h3 class="mb-4"><i class="fas fa-stamp fa-lg text-primary"></i> Interactive PDF Watermark Tool</h3>
+
+    <div class="row">
+        <div class="col-md-6">
+            <form id="watermarkForm" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="pdf_file" class="form-label">Upload PDF File</label>
+                    <input type="file" id="pdf_file" name="pdf_file" accept=".pdf" required class="form-control" />
+                </div>
+
+                <div class="card p-3 mt-3">
+                    <h5>Watermark Settings</h5>
+
+                    <div class="mb-3">
+                        <label class="form-label">Watermark Type:</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="watermark_type" id="textWatermark" value="text" checked>
+                            <label class="form-check-label" for="textWatermark">Text Watermark</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="watermark_type" id="imageWatermark" value="image">
+                            <label class="form-check-label" for="imageWatermark">Image Watermark</label>
+                        </div>
+                    </div>
+
+                    <div id="textSettings">
+                        <div class="mb-3">
+                            <label for="watermark_text" class="form-label">Text:</label>
+                            <input type="text" id="watermark_text" name="watermark_text" class="form-control" value="CONFIDENTIAL" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="text_font_size" class="form-label">Font Size:</label>
+                            <input type="number" id="text_font_size" name="text_font_size" value="40" min="10" max="100" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="text_color" class="form-label">Color:</label>
+                            <input type="color" id="text_color" name="text_color" value="#000000" class="form-control form-control-color" />
+                        </div>
+                    </div>
+
+                    <div id="imageSettings" style="display:none;">
+                        <div class="mb-3">
+                            <label for="image_file" class="form-label">Image File:</label>
+                            <input type="file" id="image_file" name="image_file" accept="image/*" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="image_width" class="form-label">Width (px):</label>
+                            <input type="number" id="image_width" name="image_width" value="200" min="50" max="1000" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="image_height" class="form-label">Height (px):</label>
+                            <input type="number" id="image_height" name="image_height" value="100" min="50" max="1000" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="opacity" class="form-label">Opacity (0-1):</label>
+                        <input type="number" id="opacity" name="opacity" step="0.1" min="0" max="1" value="0.3" class="form-control" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="rotation" class="form-label">Rotation (degrees):</label>
+                        <input type="number" id="rotation" name="rotation" min="0" max="360" value="0" class="form-control" />
+                    </div>
+
+                    <input type="hidden" id="position_x" name="position_x" value="100" />
+                    <input type="hidden" id="position_y" name="position_y" value="500" />
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-stamp me-2"></i> Apply Watermark
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Preview & Position Watermark</h5>
+                </div>
+                <div class="card-body">
+                    <div id="pdfPreviewContainer" style="position: relative; border: 1px solid #ddd; min-height: 500px; overflow: hidden;">
+                        <div id="pdfPreview" class="text-center p-4" style="background-color: #f8f9fa;">
+                            <p class="text-muted">Upload a PDF to preview</p>
+                        </div>
+                        <div id="watermarkPreview" style="position: absolute; cursor: move; opacity: 0.3;"></div>
+                    </div>
+                    <div class="mt-2 text-muted small">
+                        <i class="fas fa-info-circle me-1"></i> Drag the watermark to position it
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+<script>
+// Set PDF.js worker path
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.worker.min.js';
+
+// Toggle between text and image watermark settings
+document.querySelectorAll('input[name="watermark_type"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.getElementById('textSettings').style.display = this.value === 'text' ? 'block' : 'none';
+        document.getElementById('imageSettings').style.display = this.value === 'image' ? 'block' : 'none';
+        updateWatermarkPreview();
+    });
+});
+
+// Handle PDF file selection
+document.getElementById('pdf_file').addEventListener('change', function(e) {
+    if (this.files.length === 0) return;
+
+    const file = this.files[0];
+    const fileReader = new FileReader();
+
+    fileReader.onload = function() {
+        const typedarray = new Uint8Array(this.result);
+
+        // Load the PDF
+        pdfjsLib.getDocument(typedarray).promise.then(function(pdf) {
+            // Fetch the first page
+            return pdf.getPage(1);
+        }).then(function(page) {
+            const viewport = page.getViewport({ scale: 1.0 });
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            // Render PDF page to canvas
+            const renderContext = {
+                canvasContext: context,
+                viewport: viewport
+            };
+
+            page.render(renderContext).promise.then(function() {
+                document.getElementById('pdfPreview').innerHTML = '';
+                document.getElementById('pdfPreview').appendChild(canvas);
+                updateWatermarkPreview();
+            });
+        });
+    };
+
+    fileReader.readAsArrayBuffer(file);
+});
+
+// Make watermark draggable
+let isDragging = false;
+let offsetX, offsetY;
+
+document.getElementById('watermarkPreview').addEventListener('mousedown', function(e) {
+    isDragging = true;
+    offsetX = e.clientX - this.getBoundingClientRect().left;
+    offsetY = e.clientY - this.getBoundingClientRect().top;
+    this.style.cursor = 'grabbing';
+});
+
+document.addEventListener('mousemove', function(e) {
+    if (!isDragging) return;
+
+    const container = document.getElementById('pdfPreviewContainer');
+    const watermark = document.getElementById('watermarkPreview');
+    const containerRect = container.getBoundingClientRect();
+
+    let x = e.clientX - containerRect.left - offsetX;
+    let y = e.clientY - containerRect.top - offsetY;
+
+    // Keep within container bounds
+    x = Math.max(0, Math.min(x, containerRect.width - watermark.offsetWidth));
+    y = Math.max(0, Math.min(y, containerRect.height - watermark.offsetHeight));
+
+    watermark.style.left = x + 'px';
+    watermark.style.top = y + 'px';
+
+    // Update hidden position fields (scaled to PDF coordinates)
+    const pdfCanvas = document.querySelector('#pdfPreview canvas');
+    if (pdfCanvas) {
+        const scaleX = pdfCanvas.width / containerRect.width;
+        const scaleY = pdfCanvas.height / containerRect.height;
+        document.getElementById('position_x').value = Math.round(x * scaleX);
+        document.getElementById('position_y').value = Math.round(pdfCanvas.height - (y * scaleY));
+    }
+});
+
+document.addEventListener('mouseup', function() {
+    isDragging = false;
+    document.getElementById('watermarkPreview').style.cursor = 'move';
+});
+
+// Update watermark preview based on settings
+function updateWatermarkPreview() {
+    const watermarkType = document.querySelector('input[name="watermark_type"]:checked').value;
+    const watermarkPreview = document.getElementById('watermarkPreview');
+
+    if (watermarkType === 'text') {
+        const text = document.getElementById('watermark_text').value || 'WATERMARK';
+        const fontSize = document.getElementById('text_font_size').value + 'px';
+        const color = document.getElementById('text_color').value;
+
+        watermarkPreview.innerHTML = `<div style="font-size: ${fontSize}; color: ${color}">${text}</div>`;
+    } else {
+        const fileInput = document.getElementById('image_file');
+        if (fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const width = document.getElementById('image_width').value + 'px';
+                const height = document.getElementById('image_height').value + 'px';
+                watermarkPreview.innerHTML = `<img src="${e.target.result}" style="width: ${width}; height: ${height}" />`;
+            };
+
+            reader.readAsDataURL(file);
+        } else {
+            watermarkPreview.innerHTML = '<div style="padding: 20px; background: #ccc;">Image Preview</div>';
+        }
+    }
+
+    // Apply current opacity
+    watermarkPreview.style.opacity = document.getElementById('opacity').value;
+
+    // Apply rotation
+    const rotation = document.getElementById('rotation').value;
+    watermarkPreview.style.transform = `rotate(${rotation}deg)`;
+}
+
+// Add event listeners for all settings that affect the preview
+['watermark_text', 'text_font_size', 'text_color', 'image_file', 'image_width',
+ 'image_height', 'opacity', 'rotation'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateWatermarkPreview);
+});
+
+// Initialize
+updateWatermarkPreview();
+</script>
+{% endblock %}
