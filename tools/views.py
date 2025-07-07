@@ -1807,16 +1807,6 @@ def compress_image(request):
         'compressed_size': compressed_size
     })
 
-
-from django.shortcuts import render
-from django.conf import settings
-import os
-from PIL import Image
-from io import BytesIO
-from datetime import datetime
-import math
-
-
 def compress_image(request):
     compressed_image = None
     message = None
