@@ -594,8 +594,12 @@
                 const rect = element.getBoundingClientRect();
                 const canvasRect = canvas.getBoundingClientRect();
 
-                const x = rect.left - canvasRect.left;
-                const y = canvas.height - (rect.bottom - canvasRect.top); // Adjust Y coordinate for PDF
+                console.log( rect.left,canvasRect.left ,"--",canvas.height , rect.bottom , canvasRect.top)
+
+             //   const x = rect.left - canvasRect.left;
+             //   const y = canvas.height - (rect.bottom - canvasRect.top); // Adjust Y coordinate for PDF
+                const x = canvasRect.left;
+                const y = canvas.height //- (rect.bottom - canvasRect.top); // Adjust Y coordinate for PDF
 
                 const fontSize = parseInt(element.style.fontSize) || 12;
                 const color = element.style.color || '#000000';

@@ -34,6 +34,6 @@ urlpatterns = [
     path('get-conversion-options/', views.get_conversion_options, name='get-conversion-options'),
     path('ocr-pdf/', views.ocr_pdf, name='ocr_pdf'),
     path('pdf-to-audio/', views.pdf_to_audio, name='pdf_to_audio'),
-    path('compress-image/', views.compress_image, name='compress_image'),
+    # path('compress-image/', views.compress_image, name='compress_image'),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

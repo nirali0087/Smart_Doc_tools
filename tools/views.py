@@ -3,29 +3,22 @@ from django.contrib import messages
 from django.http import FileResponse, JsonResponse, HttpResponseNotAllowed
 from django.conf import settings
 import io
-from io import BytesIO
 import re
-import os
 import uuid
 from PyPDF2 import PdfMerger, PdfReader, PdfWriter
 from pptx import Presentation
 from pptx.util import Inches
 import img2pdf
-from docx2pdf import convert as docx2pdf_convert
 import comtypes.client
 import tabula
 import pandas as pd
 from zipfile import ZipFile
-import pythoncom
 import shutil
 import win32com.client
 from pdf2docx import Converter
 from pdf2image import convert_from_path
 from PIL import Image
 from django.views.decorators.csrf import csrf_exempt
-from django.core.files.storage import FileSystemStorage
-from django.core.files.storage import default_storage
-import tempfile
 import fitz
 import base64
 from xhtml2pdf import pisa
@@ -34,11 +27,25 @@ import pyttsx3
 import PyPDF2
 from datetime import datetime
 import pythoncom
+import xmltodict
+import json
+import yaml
+from markdown import markdown
+from docx import Document
+import tempfile
+from io import BytesIO
+import os
+from django.core.files.storage import FileSystemStorage
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.colors import Color
 
+# Configure paths (ensure these are correct for your system)
 POPPLER_PATH = r"C:\poppler-24.08.0\Library\bin"
-# TESSERACT_CMD = r"C:\Program Files\Tesseract-OCR"
+pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
 def handle_uploaded_file(file, subfolder=''):
+    """Helper function to handle file uploads"""
     filename = f"{uuid.uuid4().hex}_{file.name}"
     filepath = os.path.join(settings.MEDIA_ROOT, subfolder, filename)
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
@@ -46,7 +53,6 @@ def handle_uploaded_file(file, subfolder=''):
         for chunk in file.chunks():
             destination.write(chunk)
     return filepath
-
 
 def home(request):
     return render(request, 'tools/home.html')
@@ -67,7 +73,6 @@ def merge_pdfs(request):
             except Exception as e:
                 messages.error(request, f'Error processing {pdf_file.name}: {str(e)}')
                 return redirect('tools:merge')
-        merger = PdfMerger()
 
         output_buffer = BytesIO()
         merger.write(output_buffer)
@@ -75,7 +80,6 @@ def merge_pdfs(request):
 
         # Check if this is a preview request
         if 'preview' in request.POST:
-            # Convert PDF to base64 for embedding in iframe
             pdf_data = output_buffer.getvalue()
             base64_pdf = base64.b64encode(pdf_data).decode('utf-8')
             pdf_url = f"data:application/pdf;base64,{base64_pdf}"
@@ -97,7 +101,6 @@ def merge_pdfs(request):
 
     return render(request, 'tools/merge.html')
 
-
 def split_pdf(request):
     if request.method == 'POST':
         pdf_file = request.FILES.get('pdf_file')
@@ -105,13 +108,13 @@ def split_pdf(request):
 
         if not pdf_file or not page_ranges:
             messages.error(request, 'Please provide both a PDF file and page ranges.')
-            return redirect('split')
+            return redirect('tools:split')
 
         try:
             reader = PdfReader(pdf_file)
             total_pages = len(reader.pages)
 
-            # Process page ranges (e.g., "1-3,5,7-9")
+            # Process page ranges
             ranges = []
             for part in page_ranges.split(','):
                 if '-' in part:
@@ -123,7 +126,7 @@ def split_pdf(request):
             # Validate ranges
             if any(page < 1 or page > total_pages for page in ranges):
                 messages.error(request, f'Page numbers must be between 1 and {total_pages}.')
-                return redirect('split')
+                return redirect('tools:split')
 
             writer = PdfWriter()
             for page_num in ranges:
@@ -139,50 +142,53 @@ def split_pdf(request):
 
         except Exception as e:
             messages.error(request, f'Error processing PDF: {str(e)}')
-            return redirect('split')
+            return redirect('tools:split')
 
     return render(request, 'tools/split.html')
 
-
 def compress_pdf(request):
     if request.method == 'POST':
-        pdf_file = request.FILES.get('pdf_file')
+        pdf_file = request.FILES.get('pdf_files')  # Correct input name
+
         if not pdf_file:
             messages.error(request, 'Please upload a PDF file.')
-            return redirect('compress')
+            return redirect('tools:compress')
 
         try:
-            reader = PdfReader(pdf_file)
-            writer = PdfWriter()
+            # Compression level handling
+            compression_level = request.POST.get('compression_level', 'medium')
+            dpi_map = {'low': 150, 'medium': 100, 'high': 72}
+            dpi = dpi_map.get(compression_level, 100)
 
-            for page in reader.pages:
-                page.compress_content_streams()  # This reduces PDF size
-                writer.add_page(page)
+            # Open uploaded PDF
+            doc = fitz.open(stream=pdf_file.read(), filetype="pdf")
 
-            output_buffer = BytesIO()
-            writer.write(output_buffer)
+            # Clean and compress the PDF
+            for page in doc:
+                # Remove unused objects, compress content streams
+                page.clean_contents()
+            doc.save("temp_compressed.pdf", garbage=4, deflate=True, clean=True)
 
-            response = HttpResponse(content_type='application/pdf')
-            response['Content-Disposition'] = 'attachment; filename="compressed.pdf"'
-            response.write(output_buffer.getvalue())
-            return response
+            # Read and send compressed file
+            with open("temp_compressed.pdf", "rb") as f:
+                response = HttpResponse(f.read(), content_type='application/pdf')
+                response['Content-Disposition'] = 'attachment; filename="compressed.pdf"'
+                return response
 
         except Exception as e:
             messages.error(request, f'Error compressing PDF: {str(e)}')
-            return redirect('compress')
+            return redirect('tools:compress')
 
     return render(request, 'tools/compress.html')
-
 
 def word_to_pdf(request):
     if request.method == 'POST':
         word_file = request.FILES.get('word_file')
         if not word_file:
             messages.error(request, 'Please upload a Word file.')
-            return redirect('tools:word_to_pdf')  # Note the app namespace
+            return redirect('tools:word_to_pdf')
 
         try:
-            # Initialize COM
             pythoncom.CoInitialize()
 
             # Save the Word file temporarily
@@ -223,25 +229,29 @@ def word_to_pdf(request):
 
     return render(request, 'tools/word_to_pdf.html')
 
-
 def excel_to_pdf(request):
     if request.method == 'POST':
         excel_file = request.FILES.get('excel_file')
         if not excel_file:
             messages.error(request, 'Please upload an Excel file.')
-            return redirect('excel_to_pdf')
+            return redirect('tools:excel_to_pdf')
 
         try:
-            # Initialize COM for Excel conversion
             pythoncom.CoInitialize()
-            excel = comtypes.client.CreateObject("Excel.Application")
+            excel = win32com.client.Dispatch("Excel.Application")
             excel.Visible = False
 
             # Save the Excel file temporarily
-            excel_path = handle_uploaded_file(excel_file, 'temp')
-            output_path = excel_path + '.pdf'
+            temp_dir = os.path.join(settings.MEDIA_ROOT, 'temp')
+            os.makedirs(temp_dir, exist_ok=True)
+            excel_path = os.path.join(temp_dir, f"{uuid.uuid4().hex}.xlsx")
 
-            # Open and convert the Excel file
+            with open(excel_path, 'wb+') as destination:
+                for chunk in excel_file.chunks():
+                    destination.write(chunk)
+
+            # Convert to PDF
+            output_path = excel_path.replace('.xlsx', '.pdf')
             workbook = excel.Workbooks.Open(excel_path)
             workbook.ExportAsFixedFormat(0, output_path)  # 0 = PDF
 
@@ -256,40 +266,22 @@ def excel_to_pdf(request):
             os.remove(output_path)
             pythoncom.CoUninitialize()
 
-            # Send the PDF to user
             response = HttpResponse(pdf_data, content_type='application/pdf')
             response['Content-Disposition'] = 'attachment; filename="converted.pdf"'
             return response
 
         except Exception as e:
             messages.error(request, f'Conversion failed: {str(e)}')
-            return redirect('excel_to_pdf')
+            return redirect('tools:excel_to_pdf')
 
     return render(request, 'tools/excel_to_pdf.html')
-
-
-def handle_uploaded_file(f, subfolder):
-    # Create media directory if it doesn't exist
-    media_path = os.path.join(settings.MEDIA_ROOT, subfolder)
-    os.makedirs(media_path, exist_ok=True)
-
-    # Generate a safe filename
-    filename = f"{os.urandom(8).hex()}_{f.name}"
-    filepath = os.path.join(media_path, filename)
-
-    # Write the file
-    with open(filepath, 'wb+') as destination:
-        for chunk in f.chunks():
-            destination.write(chunk)
-
-    return filepath
 
 def image_to_pdf(request):
     if request.method == 'POST':
         image_files = request.FILES.getlist('image_files')
         if not image_files:
             messages.error(request, 'Please upload at least one image.')
-            return redirect('tools:image_to_pdf')  # Make sure this matches your URL namespace
+            return redirect('tools:image_to_pdf')
 
         try:
             # Save images temporarily
@@ -300,7 +292,6 @@ def image_to_pdf(request):
                     image_paths.append(img_path)
                 except Exception as e:
                     messages.error(request, f'Error uploading {img_file.name}: {str(e)}')
-                    # Clean up any successfully uploaded files
                     for path in image_paths:
                         try:
                             os.remove(path)
@@ -325,7 +316,6 @@ def image_to_pdf(request):
                 return response
 
             except Exception as e:
-                # Clean up if PDF conversion fails
                 for img_path in image_paths:
                     try:
                         os.remove(img_path)
@@ -350,15 +340,14 @@ def pdf_to_word(request):
             return redirect('tools:pdf_to_word')
 
         try:
-            # Option 1: Free method using pdf2docx (basic conversion)
-            if output_format == 'docx':
-                # Save PDF to temp file
-                pdf_path = os.path.join(settings.MEDIA_ROOT, 'temp', f"{uuid.uuid4().hex}.pdf")
-                with open(pdf_path, 'wb+') as f:
-                    for chunk in pdf_file.chunks():
-                        f.write(chunk)
+            # Save PDF to temp file
+            pdf_path = os.path.join(settings.MEDIA_ROOT, 'temp', f"{uuid.uuid4().hex}.pdf")
+            with open(pdf_path, 'wb+') as f:
+                for chunk in pdf_file.chunks():
+                    f.write(chunk)
 
-                # Convert to Word
+            if output_format == 'docx':
+                # Convert to Word using pdf2docx
                 docx_path = pdf_path.replace('.pdf', '.docx')
                 cv = Converter(pdf_path)
                 cv.convert(docx_path, start=0, end=None)
@@ -374,24 +363,15 @@ def pdf_to_word(request):
 
                 # Send to user
                 response = HttpResponse(docx_data,
-                                        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                    content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
                 response['Content-Disposition'] = 'attachment; filename="converted.docx"'
                 return response
 
-
-            # Option 2: COM method (requires MS Word, better formatting)
             elif output_format == 'doc':
                 pythoncom.CoInitialize()
                 word = win32com.client.Dispatch("Word.Application")
                 word.Visible = False
 
-                # Save PDF to temp file
-                pdf_path = os.path.join(settings.MEDIA_ROOT, 'temp', f"{uuid.uuid4().hex}.pdf")
-                with open(pdf_path, 'wb+') as f:
-                    for chunk in pdf_file.chunks():
-                        f.write(chunk)
-
-                # Open PDF in Word (Word must be able to open PDFs)
                 doc = word.Documents.Open(pdf_path)
                 doc_path = pdf_path.replace('.pdf', '.doc')
                 doc.SaveAs(doc_path, FileFormat=0)  # 0 = Word 97-2003 format
@@ -474,13 +454,11 @@ def pdf_to_excel(request):
 
     return render(request, 'tools/pdf_to_excel.html')
 
-
 def pdf_to_images(request):
     if request.method == 'GET':
         return render(request, 'tools/pdf_to_images.html')
 
     elif request.method == 'POST':
-        # Check if file was uploaded
         if not request.FILES.get('pdf_file'):
             return JsonResponse({'error': 'No PDF file uploaded'}, status=400)
 
@@ -508,7 +486,7 @@ def pdf_to_images(request):
                 output_folder=output_dir,
                 fmt=image_format,
                 paths_only=True,
-                poppler_path=getattr(settings, 'POPPLER_PATH', None)
+                poppler_path=POPPLER_PATH
             )
 
             if not images:
@@ -547,16 +525,7 @@ def pdf_to_images(request):
                 except Exception as e:
                     print(f"Error cleaning up temporary files: {str(e)}")
 
-    else:
-        return HttpResponseNotAllowed(['GET', 'POST'])
-
-
-from django.http import HttpResponse, JsonResponse
-from django.shortcuts import render
-from pptx import Presentation
-from pptx.util import Inches
-import fitz  # PyMuPDF
-from io import BytesIO
+    return HttpResponseNotAllowed(['GET', 'POST'])
 
 def pdf_to_powerpoint(request):
     if request.method == 'GET':
@@ -611,9 +580,6 @@ def pdf_to_powerpoint(request):
 
     return JsonResponse({'error': 'Method not allowed'}, status=405)
 
-
-
-
 def powerpoint_to_pdf(request):
     if request.method == 'POST':
         ppt_file = request.FILES.get('ppt_file')
@@ -622,8 +588,6 @@ def powerpoint_to_pdf(request):
             return redirect('tools:powerpoint_to_pdf')
 
         try:
-            import pythoncom
-            import win32com.client
             pythoncom.CoInitialize()
 
             temp_dir = os.path.join(settings.MEDIA_ROOT, 'temp')
@@ -638,10 +602,8 @@ def powerpoint_to_pdf(request):
 
             output_path = ppt_path.replace(ext, '.pdf')
             powerpoint = win32com.client.Dispatch("PowerPoint.Application")
-            # Do NOT set powerpoint.Visible
-
             presentation = powerpoint.Presentations.Open(ppt_path, WithWindow=False)
-            presentation.SaveAs(output_path, 32)
+            presentation.SaveAs(output_path, 32)  # 32 = PDF format
             presentation.Close()
             powerpoint.Quit()
 
@@ -662,14 +624,15 @@ def powerpoint_to_pdf(request):
             except:
                 pass
 
-            # Optional cleanup
+            # Cleanup
             for path in [ppt_path, output_path]:
                 if os.path.exists(path):
-                    os.remove(path)
+                    try:
+                        os.remove(path)
+                    except:
+                        pass
 
     return render(request, 'tools/powerpoint_to_pdf.html')
-
-
 
 def edit_pdf(request):
     if request.method == 'POST':
@@ -696,11 +659,10 @@ def edit_pdf(request):
                 for chunk in uploaded_file.chunks():
                     destination.write(chunk)
 
-            # Generate preview images using PyMuPDF
+            # Generate preview images
             preview_dir = os.path.join(settings.MEDIA_ROOT, 'pdf_editor', 'previews', file_id)
             os.makedirs(preview_dir, exist_ok=True)
 
-            # Get page count and generate previews
             doc = fitz.open(original_path)
             page_count = doc.page_count
             preview_urls = []
@@ -708,7 +670,7 @@ def edit_pdf(request):
             for i in range(page_count):
                 page = doc.load_page(i)
                 pix = page.get_pixmap(matrix=fitz.Matrix(1, 1))
-                img = Image.frombytes("RGB",[pix.width, pix.height], pix.samples)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
                 preview_filename = f"page_{i+1}.jpg"
                 preview_path = os.path.join(preview_dir, preview_filename)
@@ -735,18 +697,15 @@ def edit_pdf(request):
 def save_pdf(request):
     if request.method == 'POST':
         try:
-            # Get the uploaded file data
             pdf_file = request.FILES.get('pdf_file')
             if not pdf_file:
                 return JsonResponse({'error': 'No file provided'}, status=400)
 
-            # Generate unique filename
             file_id = str(uuid.uuid4())
             edited_filename = f"edited_{file_id}.pdf"
             edited_path = os.path.join(settings.MEDIA_ROOT, 'pdf_editor', 'edited', edited_filename)
             os.makedirs(os.path.dirname(edited_path), exist_ok=True)
 
-            # Save the edited PDF
             with open(edited_path, 'wb+') as destination:
                 for chunk in pdf_file.chunks():
                     destination.write(chunk)
@@ -784,8 +743,6 @@ def protect_pdf(request):
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
         try:
-            from PyPDF2 import PdfReader, PdfWriter
-
             # Save temp file
             temp_path = os.path.join(tempfile.gettempdir(), uploaded_file.name)
             with open(temp_path, 'wb+') as f:
@@ -816,10 +773,8 @@ def protect_pdf(request):
 
     return render(request, 'tools/protect_pdf.html')
 
-
 def unlock_pdf(request):
     if request.method == 'POST':
-        # Get uploaded file and password
         uploaded_file = request.FILES.get('pdf_file')
         password = request.POST.get('password')
 
@@ -871,47 +826,37 @@ def unlock_pdf(request):
 
     return render(request, 'tools/unlock_pdf.html')
 
-
 def extract_text(request):
     if request.method == 'POST':
-        # Check if files were uploaded
         if 'pdf_file' not in request.FILES:
             messages.error(request, 'Please upload a PDF file.')
             return redirect('tools:extract_text')
 
         pdf_file = request.FILES['pdf_file']
 
-        # Validate file extension
         if not pdf_file.name.lower().endswith('.pdf'):
             messages.error(request, 'Please upload a valid PDF file.')
             return redirect('tools:extract_text')
 
         try:
-            # Create PDF reader object
             pdf_reader = PdfReader(pdf_file)
-
-            # Extract text from all pages
             text = ""
             for page in pdf_reader.pages:
                 page_text = page.extract_text()
-                if page_text:  # Only add if text was extracted
+                if page_text:
                     text += page_text + "\n\n"
 
-            # Clean up the extracted text
             text = clean_extracted_text(text)
 
-            # Check if any text was extracted
             if not text.strip():
                 messages.warning(request, 'No text could be extracted from the PDF.')
                 return redirect('tools:extract_text')
 
-            # Prepare response based on user choice
             if 'download' in request.POST:
                 response = HttpResponse(text, content_type='text/plain')
                 response['Content-Disposition'] = f'attachment; filename="{pdf_file.name}_extracted.txt"'
                 return response
             else:
-                # For preview, pass the text to template
                 context = {
                     'extracted_text': text,
                     'filename': pdf_file.name,
@@ -927,37 +872,16 @@ def extract_text(request):
 
     return render(request, 'tools/extract_text.html')
 
-
 def clean_extracted_text(text):
     """Clean and format the extracted text"""
-    # Remove excessive whitespace and newlines
     text = re.sub(r'\n{3,}', '\n\n', text)
     text = re.sub(r'[ \t]{2,}', ' ', text)
-
-    # Fix common OCR/PDF extraction artifacts
-    text = re.sub(r'-\n', '', text)  # Remove hyphenated line breaks
-    text = re.sub(r'\uf0b7', '•', text)  # Replace bullet characters
-
-    # Standardize quotes and dashes
+    text = re.sub(r'-\n', '', text)
+    text = re.sub(r'\uf0b7', '•', text)
     text = text.replace('“', '"').replace('”', '"')
     text = text.replace('‘', "'").replace('’', "'")
     text = text.replace('–', '-').replace('—', '-')
-
     return text.strip()
-
-
-# views.py
-
-from io import BytesIO
-import os
-from django.core.files.storage import FileSystemStorage
-from django.http import FileResponse
-from django.shortcuts import render
-from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.colors import Color
-from PyPDF2 import PdfReader, PdfWriter
-
 
 def watermark_pdf(request):
     if request.method == 'POST':
@@ -980,12 +904,10 @@ def watermark_pdf(request):
 
         try:
             if watermark_type == 'text':
-                # Text watermark
                 text = request.POST.get('watermark_text', 'CONFIDENTIAL')
                 font_size = int(request.POST.get('text_font_size', 40))
                 color_hex = request.POST.get('text_color', '#000000')
 
-                # Convert hex color to RGB with opacity
                 color = Color(
                     int(color_hex[1:3], 16) / 255,
                     int(color_hex[3:5], 16) / 255,
@@ -998,23 +920,16 @@ def watermark_pdf(request):
                 c.setFont("Cambria", font_size)
                 c.setFillColor(color)
 
-                # Apply rotation (now handles negative degrees)
                 c.translate(position_x, position_y)
-
-                # Normalize rotation to be between 0-360 degrees
                 rotation_normalized = rotation % 360
-
-                # Apply the rotation (works for both positive and negative)
                 c.rotate(rotation_normalized)
                 c.drawString(0, 0, text)
                 c.rotate(-rotation_normalized)
-
                 c.translate(-position_x, -position_y)
 
                 c.save()
 
             else:
-                # Image watermark
                 image_file = request.FILES.get('image_file')
                 if not image_file:
                     return render(request, 'tools/watermark_pdf.html', {
@@ -1029,7 +944,6 @@ def watermark_pdf(request):
                 packet = BytesIO()
                 c = canvas.Canvas(packet, pagesize=letter)
 
-                # Apply rotation and position
                 c.translate(position_x, position_y)
                 c.rotate(rotation)
                 c.drawImage(image_full_path, 0, 0, width=width, height=height, mask='auto')
@@ -1090,13 +1004,11 @@ def remove_watermark(request):
             detected_text = request.POST.get('detected_text', '').lower()
             detected_opacity = float(request.POST.get('detected_opacity', '1'))
 
-            # Use detected text if available in manual mode
             if removal_mode == 'manual' and detected_text:
                 target_text = detected_text
-                sensitivity = min(sensitivity, detected_opacity)  # Use the more sensitive value
+                sensitivity = min(sensitivity, detected_opacity)
 
             for page in doc:
-                # First pass: find all text spans that match our criteria
                 spans_to_remove = []
                 blocks = page.get_text("dict")["blocks"]
 
@@ -1107,27 +1019,22 @@ def remove_watermark(request):
                                 span_text = span["text"].strip().lower()
                                 opacity = float(span.get("opacity", 1))
 
-                                # Check if this span should be removed
                                 if (opacity < sensitivity or
                                         (target_text and target_text in span_text) or
                                         (detected_text and detected_text in span_text)):
                                     spans_to_remove.append(fitz.Rect(span["bbox"]))
 
-                # Second pass: create redaction annotations
                 for rect in spans_to_remove:
-                    page.add_redact_annot(rect, fill=(1, 1, 1))  # Fill with white
+                    page.add_redact_annot(rect, fill=(1, 1, 1))
 
-                # Remove watermark-like annotations
                 if page.annots():
                     for annot in page.annots():
                         if is_watermark_annotation(annot, sensitivity, target_text):
                             page.delete_annot(annot)
 
-                # Apply all redactions and clean up
                 page.apply_redactions()
                 page.clean_contents()
 
-            # Save and return modified PDF
             doc.save(output_pdf)
             doc.close()
             fs.delete(filename)
@@ -1146,40 +1053,32 @@ def remove_watermark(request):
 
     return render(request, 'tools/remove_watermark.html')
 
-
 def is_watermark_annotation(annot, sensitivity, target_text):
-    """Detects common watermark annotations by opacity, position, or content."""
     try:
         info = annot.info
         text = info.get('content', '').lower()
 
-        # Check if annotation matches target text
         if target_text and target_text in text:
             return True
 
-        # Check annotation type
         if annot.type[1] in ['Text', 'Watermark', 'Stamp']:
             return True
 
-        # Check opacity
         if 'opacity' in info and float(info['opacity']) < sensitivity:
             return True
 
-        # Check if it's a large annotation covering most of the page
         rect = annot.rect
         page = annot.parent
         if (rect.width > page.rect.width * 0.7 or
                 rect.height > page.rect.height * 0.7):
             return True
 
-        # Check if it's diagonal text (common for watermarks)
         if 'text' in info and (info.get('rotation', 0) % 90 != 0):
             return True
 
     except:
         return False
     return False
-
 
 SUPPORTED_FORMATS = {
     'JPEG': ('jpg', 'jpeg'),
@@ -1193,36 +1092,29 @@ SUPPORTED_FORMATS = {
 def image_converter(request):
     if request.method == 'POST' and request.FILES.get('image'):
         try:
-            # Get uploaded file and target format
             uploaded_file = request.FILES['image']
             target_format = request.POST.get('format', 'PNG').upper()
 
-            # Validate target format
             if target_format not in SUPPORTED_FORMATS:
                 return render(request, 'tools/converter.html', {
                     'error': 'Unsupported target format',
                     'supported_formats': SUPPORTED_FORMATS.keys()
                 })
 
-            # Open the image using Pillow
             img = Image.open(uploaded_file)
 
-            # Convert RGBA to RGB for formats that don't support transparency
             if img.mode in ('RGBA', 'LA') and target_format in ('JPEG', 'BMP'):
                 background = Image.new('RGB', img.size, (255, 255, 255))
-                background.paste(img, mask=img.split()[-1])  # Paste using alpha channel as mask
+                background.paste(img, mask=img.split()[-1])
                 img = background
 
-            # Prepare the output
             output = BytesIO()
             img.save(output, format=target_format)
             output.seek(0)
 
-            # Get the appropriate file extension
             ext = SUPPORTED_FORMATS[target_format][0]
             filename = os.path.splitext(uploaded_file.name)[0] + f'.{ext}'
 
-            # Return the converted image as a download
             response = FileResponse(output, as_attachment=True, filename=filename)
             return response
 
@@ -1232,7 +1124,6 @@ def image_converter(request):
                 'supported_formats': SUPPORTED_FORMATS.keys()
             })
 
-    # GET request - show the form
     return render(request, 'tools/converter.html', {
         'supported_formats': SUPPORTED_FORMATS.keys()
     })
@@ -1240,17 +1131,14 @@ def image_converter(request):
 def html_to_pdf(request):
     if request.method == 'POST':
         try:
-            # Get HTML content from form
             html_content = request.POST.get('html_content', '')
             filename = request.POST.get('filename', 'document') + '.pdf'
 
-            # Validate input
             if not html_content.strip():
                 return render(request, 'tools/html_to_pdf.html', {
                     'error': 'Please enter HTML content to convert'
                 })
 
-            # Create PDF
             result = BytesIO()
             pdf = pisa.CreatePDF(BytesIO(html_content.encode("UTF-8")), result)
 
@@ -1259,7 +1147,6 @@ def html_to_pdf(request):
                     'error': 'Error during PDF generation'
                 })
 
-            # Return PDF as download
             result.seek(0)
             response = HttpResponse(result, content_type='application/pdf')
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -1270,9 +1157,7 @@ def html_to_pdf(request):
                 'error': f'Error during conversion: {str(e)}'
             })
 
-    # GET request - show the form
     return render(request, 'tools/html_to_pdf.html')
-
 
 def url_to_pdf(request):
     if request.method == 'POST':
@@ -1281,11 +1166,9 @@ def url_to_pdf(request):
             from django.core.validators import URLValidator
             from django.core.exceptions import ValidationError
 
-            # Get URL from form
             url = request.POST.get('url', '')
             filename = request.POST.get('filename', 'webpage') + '.pdf'
 
-            # Validate URL
             validator = URLValidator()
             try:
                 validator(url)
@@ -1295,11 +1178,8 @@ def url_to_pdf(request):
                     'active_tab': 'url'
                 })
 
-            # Fetch HTML content from URL
             html = urlopen(url).read().decode('utf-8')
 
-
-            # Create PDF
             result = BytesIO()
             pdf = pisa.CreatePDF(BytesIO(html.encode("UTF-8")), result)
 
@@ -1309,7 +1189,6 @@ def url_to_pdf(request):
                     'active_tab': 'url'
                 })
 
-            # Return PDF as download
             result.seek(0)
             response = HttpResponse(result, content_type='application/pdf')
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
@@ -1321,22 +1200,7 @@ def url_to_pdf(request):
                 'active_tab': 'url'
             })
 
-    # GET request - should not reach here directly
-    return redirect('tools/html_to_pdf.html')
-
-
-from django.shortcuts import render
-from django.http import JsonResponse, HttpResponse
-import pandas as pd
-import xmltodict
-import json
-import yaml
-from markdown import markdown
-import pythoncom
-from docx import Document
-import tempfile
-import os
-
+    return redirect('tools:html_to_pdf')
 
 def converter_tool(request):
     if request.method == 'POST' and request.FILES.get('file'):
@@ -1344,44 +1208,33 @@ def converter_tool(request):
         target_format = request.POST.get('target_format')
 
         try:
-            # Get file extension
             file_name = uploaded_file.name
             source_ext = file_name.split('.')[-1].lower()
 
-            # Initialize variables
             output_content = None
             output_filename = file_name.rsplit('.', 1)[0] + '.' + target_format
             content_type = f'application/{target_format}'
             is_binary = False
 
-            # Handle different file types appropriately
             if source_ext in ['xlsx', 'xls', 'pdf']:
-                # Binary file handling
-                file_content = uploaded_file.read()  # Read as bytes
+                file_content = uploaded_file.read()
                 is_binary = True
             else:
-                # Text file handling
                 try:
                     file_content = uploaded_file.read().decode('utf-8')
                 except UnicodeDecodeError:
                     file_content = uploaded_file.read().decode('latin-1')
 
-            # Conversion logic
-            # XML conversions
-
             if source_ext == 'xml':
                 try:
-                    # Ensure XML is properly formatted with a single root
                     file_content = file_content.strip()
 
-                    # Fix 1: Wrap in <root> if no XML declaration or root exists
                     if not file_content.startswith('<?xml') and not re.match(r'^<[^>]+>.*</[^>]+>$', file_content,
                                                                              re.DOTALL):
                         file_content = f'<root>{file_content}</root>'
 
-                    # Fix 2: Parse XML with error recovery
                     try:
-                        data_dict = xmltodict.parse(file_content, force_list=('item',))  # Handle repeated elements
+                        data_dict = xmltodict.parse(file_content, force_list=('item',))
                     except Exception as e:
                         return JsonResponse({
                             'error': 'Invalid XML',
@@ -1389,17 +1242,15 @@ def converter_tool(request):
                             'solution': 'Ensure your XML has one root element and valid syntax.'
                         }, status=400)
 
-                    # Fix 3: Handle conversion to target formats
                     if target_format == 'json':
                         output_content = json.dumps(data_dict, indent=4)
                     elif target_format == 'csv':
-                        # Normalize data (handle both single and nested structures)
                         if 'root' in data_dict:
                             records = data_dict['root']
-                            if not isinstance(records, list):  # Single record -> wrap in list
+                            if not isinstance(records, list):
                                 records = [records]
                         else:
-                            records = [data_dict]  # Rare case where root was auto-added
+                            records = [data_dict]
 
                         try:
                             df = pd.json_normalize(records)
@@ -1418,7 +1269,6 @@ def converter_tool(request):
                         'details': str(e)
                     }, status=500)
 
-            # JSON conversions
             elif source_ext == 'json':
                 data = json.loads(file_content)
                 if target_format == 'xml':
@@ -1432,16 +1282,11 @@ def converter_tool(request):
                 elif target_format == 'yaml':
                     output_content = yaml.dump(data)
 
-            # CSV conversions
-            # In the converter_tool function, update the CSV conversion section:
-
             elif source_ext == 'csv':
                 try:
-                    # Handle both file upload and direct string content
                     if isinstance(file_content, bytes):
                         file_content = file_content.decode('utf-8')
 
-                    # Create a file-like object from the string content
                     from io import StringIO
                     csv_data = StringIO(file_content)
 
@@ -1450,7 +1295,7 @@ def converter_tool(request):
                     if target_format == 'json':
                         output_content = df.to_json(orient='records', indent=4)
                     elif target_format in ['xls', 'xlsx']:
-                        output = io.BytesIO()
+                        output = BytesIO()
                         if target_format == 'xls':
                             writer = pd.ExcelWriter(output, engine='xlwt')
                         else:
@@ -1465,18 +1310,15 @@ def converter_tool(request):
                 except Exception as e:
                     return JsonResponse({'error': f'CSV processing error: {str(e)}'}, status=400)
 
-            # Excel conversions
             elif source_ext in ['xlsx', 'xls']:
                 df = pd.read_excel(uploaded_file)
                 if target_format == 'csv':
                     output_content = df.to_csv(index=False)
                 elif target_format == 'pdf':
-                    # Placeholder for PDF conversion
                     output_content = "PDF conversion would be implemented here"
                     content_type = 'application/pdf'
                     is_binary = True
 
-            # Markdown conversions
             elif source_ext == 'md':
                 if target_format == 'html':
                     output_content = markdown(file_content)
@@ -1495,13 +1337,12 @@ def converter_tool(request):
 
                     with open(temp_file.name, 'rb') as f:
                         response = HttpResponse(f.read(),
-                                                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                                            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
 
                     response['Content-Disposition'] = f'attachment; filename="{output_filename}"'
                     os.unlink(temp_file.name)
                     return response
 
-            # Prepare response
             if is_binary:
                 response = HttpResponse(output_content, content_type=content_type)
             else:
@@ -1514,7 +1355,6 @@ def converter_tool(request):
             return JsonResponse({'error': str(e)}, status=400)
 
     return render(request, 'tools/converter_tool.html')
-
 
 def get_conversion_options(request):
     source_ext = request.GET.get('source_ext', '').lower()
@@ -1531,9 +1371,6 @@ def get_conversion_options(request):
     options = conversion_map.get(source_ext, [])
     return JsonResponse({'options': options})
 
-# Path to tesseract executable
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-
 @csrf_exempt
 def ocr_pdf(request):
     if request.method == 'GET':
@@ -1547,18 +1384,16 @@ def ocr_pdf(request):
 
         try:
             with tempfile.TemporaryDirectory(prefix='ocr_') as temp_dir:
-                # Save uploaded PDF temporarily
                 input_pdf_path = os.path.join(temp_dir, 'input.pdf')
                 with open(input_pdf_path, 'wb+') as f:
                     for chunk in pdf_file.chunks():
                         f.write(chunk)
 
-                # Convert PDF pages to images
                 try:
                     images = convert_from_path(
                         input_pdf_path,
                         dpi=300,
-                        poppler_path=getattr(settings, 'POPPLER_PATH', None),
+                        poppler_path=POPPLER_PATH,
                         output_folder=temp_dir,
                         fmt='jpeg'
                     )
@@ -1587,11 +1422,6 @@ def ocr_pdf(request):
                     except Exception as e:
                         return JsonResponse({'error': f'OCR failed on page {i+1}: {str(e)}'}, status=500)
 
-                # Save the final searchable PDF
-                # After processing all pages and adding to pdf_writer...
-
-                # Create output in memory
-                # from io import BytesIO
                 output_stream = BytesIO()
                 pdf_writer.write(output_stream)
                 output_stream.seek(0)
@@ -1605,10 +1435,8 @@ def ocr_pdf(request):
                     content_type='application/pdf'
                 )
 
-
         except Exception as e:
             return JsonResponse({'error': f'Unexpected error: {str(e)}'}, status=500)
-
 
 def pdf_to_audio(request):
     audio_file = None
@@ -1617,26 +1445,21 @@ def pdf_to_audio(request):
     if request.method == 'POST' and 'pdf_file' in request.FILES:
         pdf_file = request.FILES['pdf_file']
 
-        # Validate file extension
         if not pdf_file.name.lower().endswith('.pdf'):
             message = "Please upload a PDF file."
             return render(request, 'tools/pdf_to_audio.html', {'message': message})
 
         try:
-            # Initialize COM for this thread (Windows only)
             pythoncom.CoInitialize()
 
-            # Create media directory if it doesn't exist
             media_dir = os.path.join(settings.MEDIA_ROOT, 'pdf_audio')
             os.makedirs(media_dir, exist_ok=True)
 
-            # Save uploaded PDF temporarily
             pdf_path = os.path.join(media_dir, pdf_file.name)
             with open(pdf_path, 'wb+') as destination:
                 for chunk in pdf_file.chunks():
                     destination.write(chunk)
 
-            # Extract text from PDF
             pdf_reader = PyPDF2.PdfReader(pdf_path)
             text = ""
             for page in pdf_reader.pages:
@@ -1646,36 +1469,28 @@ def pdf_to_audio(request):
                 message = "No readable text found in the PDF."
                 return render(request, 'tools/pdf_to_audio.html', {'message': message})
 
-            # Generate audio from text
             try:
                 engine = pyttsx3.init()
 
-                # Set properties (optional)
-                engine.setProperty('rate', 150)  # Speed of speech
-                engine.setProperty('volume', 0.9)  # Volume level
+                engine.setProperty('rate', 150)
+                engine.setProperty('volume', 0.9)
 
-                # Generate unique filename for audio
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 audio_filename = f"audio_{timestamp}.mp3"
                 audio_path = os.path.join(media_dir, audio_filename)
 
-                # Save to file
                 engine.save_to_file(text, audio_path)
                 engine.runAndWait()
 
-                # Create relative URL for the audio file
                 audio_file = os.path.join(settings.MEDIA_URL, 'pdf_audio', audio_filename)
 
             except Exception as e:
                 message = f"Audio generation failed: {str(e)}"
                 return render(request, 'tools/pdf_to_audio.html', {'message': message})
             finally:
-                # Clean up COM initialization
                 pythoncom.CoUninitialize()
 
-            # Clean up temporary PDF file
             os.remove(pdf_path)
-
             message = "PDF successfully converted to audio!"
 
         except Exception as e:
